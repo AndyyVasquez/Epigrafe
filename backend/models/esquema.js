@@ -31,6 +31,26 @@ CREATE TABLE IF NOT EXISTS vinculaciones_reloj (
     intentos       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_vinculaciones_codigo ON vinculaciones_reloj (codigo);
+
+-- Pagos de pedidos pickup. Hoy los registra el proveedor "simulado"; cuando se
+-- integre una pasarela real se guardará aquí su referencia/ID de transacción.
+-- Nunca se guarda el número completo de la tarjeta ni el CVV.
+CREATE TABLE IF NOT EXISTS pagos (
+    id          SERIAL PRIMARY KEY,
+    pedido_id   INTEGER REFERENCES pedidos_pickup(id) ON DELETE CASCADE, -- NULL si fue rechazado
+    usuario_id  INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+    proveedor   VARCHAR(30)   NOT NULL,              -- 'simulado' | futuro: 'stripe', 'mercadopago'...
+    referencia  VARCHAR(100)  NOT NULL,              -- ID de la transacción en el proveedor
+    metodo      VARCHAR(30)   NOT NULL,              -- 'tarjeta'
+    marca       VARCHAR(20),
+    ultimos4    CHAR(4),
+    monto       NUMERIC(10,2) NOT NULL,
+    moneda      CHAR(3)       NOT NULL DEFAULT 'MXN',
+    estado      VARCHAR(20)   NOT NULL,              -- 'aprobado' | 'rechazado'
+    mensaje     VARCHAR(255),
+    creado_en   TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_pagos_pedido ON pagos (pedido_id);
 `;
 
 async function inicializarEsquema() {

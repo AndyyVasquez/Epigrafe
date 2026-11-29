@@ -12,6 +12,7 @@ const rateLimit = require('express-rate-limit');
 const pool = require('./models/db');
 const { inicializarEsquema, limpiarCaducados } = require('./models/esquema');
 const contactoRoutes = require('./routes/contactoRoutes');
+const { checkout } = require('./controllers/pagosController');
 
 const app = express();
 
@@ -413,7 +414,9 @@ app.get('/api/pedidos', verificarTokenyRol([...ROLES_WEB, 'Reloj']), async (req,
     }
 });
 // pedidos pickup con hora de México Centro
-app.post('/api/pedidos', verificarTokenyRol(['Usuario', 'Administrador', 'Editor']), async (req, res) => {
+// Los clientes ahora compran con POST /api/pagos/checkout (pago + pedido). Esta ruta,
+// que crea el pedido SIN cobro, queda solo para el personal (p. ej. pedidos de mostrador).
+app.post('/api/pedidos', verificarTokenyRol(['Administrador', 'Editor']), async (req, res) => {
     const { usuario_id, nombre_cliente, correo_cliente, telefono_cliente, productos, total } = req.body;
 
     if (!usuario_id || !correo_cliente) {
@@ -462,6 +465,14 @@ app.post('/api/pedidos', verificarTokenyRol(['Usuario', 'Administrador', 'Editor
         res.status(500).json({ error: 'No se pudo procesar el pedido.', detalle: err.message });
     }
 });
+
+// Checkout de pickup con pago (hoy simulado, ver backend/pagos/).
+// Cobra primero y solo si el pago se aprueba crea el pedido y descuenta inventario.
+const limiteCheckout = rateLimit({
+    windowMs: 10 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Demasiados intentos de pago. Intenta más tarde.' },
+});
+app.post('/api/pagos/checkout', limiteCheckout, verificarTokenyRol(ROLES_WEB), checkout);
 
 // Cambiar el estatus de un pedido (Panel de Administración)
 // H2 (auditoría) — Solo personal autorizado puede cambiar el estado de un pedido.
