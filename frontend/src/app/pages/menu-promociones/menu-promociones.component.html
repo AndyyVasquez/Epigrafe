@@ -10,7 +10,7 @@
   </div>
 
   <div class="flex justify-center border-b border-gray-200 mb-12">
-    <div class="flex space-x-8 text-base font-medium">
+    <div class="flex gap-6 md:gap-8 text-sm md:text-base font-medium overflow-x-auto whitespace-nowrap px-2 -mb-px">
       <a routerLink="/menu/bebidas"
          routerLinkActive="border-verde-epigrafe text-verde-epigrafe"
          class="pb-4 border-b-2 border-transparent text-gray-400 hover:text-verde-epigrafe transition-colors px-2">
@@ -30,13 +30,13 @@
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-    @for (promo of promos; track promo.nombre) {
+    @for (promo of promos; track promo.id) {
       <div class="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-lg transition-shadow relative overflow-hidden">
         <div class="absolute top-0 left-0 w-full h-1 bg-verde-epigrafe"></div>
 
         <div>
           <div class="relative overflow-hidden rounded-xl mb-4 h-48 bg-gray-50 flex items-center justify-center">
-            <img [src]="promo.imagen || '/img/default.jpg'" [alt]="promo.nombre" class="w-full h-full object-cover">
+            <img [src]="promo.imagen || 'img/Logopng.png'" [alt]="promo.titulo || promo.nombre" class="w-full h-full object-cover">
           </div>
 
           <span class="inline-block text-xs font-bold uppercase tracking-wider text-white bg-verde-epigrafe px-3 py-1.5 rounded-md mb-4 shadow-sm">

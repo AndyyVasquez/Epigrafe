@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_BASE } from '../auth.service';
@@ -42,24 +42,40 @@ export interface RespuestaCheckout {
   providedIn: 'root'
 })
 export class Carrito {
-  constructor(private http: HttpClient) {}
+  /** Número de productos en el carrito (para el contador del navbar). */
+  readonly cantidad = signal(0);
 
-  obtenerCarrito() {
-    return JSON.parse(localStorage.getItem('carrito_pickup') || '[]');
+  constructor(private http: HttpClient) {
+    this.cantidad.set(this.obtenerCarrito().length);
+    // Mantiene el contador sincronizado si el carrito cambia en otra pestaña.
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'carrito_pickup') this.cantidad.set(this.obtenerCarrito().length);
+    });
+  }
+
+  obtenerCarrito(): any[] {
+    try {
+      const datos = JSON.parse(localStorage.getItem('carrito_pickup') || '[]');
+      return Array.isArray(datos) ? datos : [];
+    } catch {
+      return [];
+    }
   }
 
   agregarAlCarrito(producto: any) {
-    const carrito = this.obtenerCarrito();
-    carrito.push(producto);
-    localStorage.setItem('carrito_pickup', JSON.stringify(carrito));
+    // Solo se guarda lo necesario: evita llenar localStorage con imágenes en base64.
+    const { id, titulo, nombre, precio, categoria } = producto;
+    this.guardarCarrito([...this.obtenerCarrito(), { id, titulo, nombre, precio, categoria }]);
   }
 
   guardarCarrito(productos: any[]) {
     localStorage.setItem('carrito_pickup', JSON.stringify(productos));
+    this.cantidad.set(productos.length);
   }
 
   vaciarCarrito() {
     localStorage.removeItem('carrito_pickup');
+    this.cantidad.set(0);
   }
 
   /**

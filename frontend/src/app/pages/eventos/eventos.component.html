@@ -1,14 +1,104 @@
-<div class="max-w-4xl mx-auto px-8 py-12">
-  <h1 class="text-4xl font-serif font-bold text-texto-principal mb-12">Eventos Culturales</h1>
+<div class="max-w-5xl mx-auto px-6 md:px-8 py-12">
+  <div class="text-center mb-10">
+    <h1 class="text-4xl md:text-5xl font-serif font-bold text-texto-principal mb-4">Eventos Culturales</h1>
+    <p class="text-gray-600 max-w-xl mx-auto">
+      Talleres, presentaciones, música y nuestro club de lectura. Aparta tu lugar: la mayoría son de entrada libre.
+    </p>
+  </div>
 
-  <div class="space-y-12 border-l-2 border-verde-epigrafe pl-8">
-    @for (evento of eventos; track evento.fecha) {
-      <div class="relative">
-        <div class="absolute -left-[41px] bg-verde-epigrafe text-white p-2 rounded-full">📅</div>
-        <h3 class="text-xl font-bold text-texto-principal">{{ evento.titulo }}</h3>
-        <p class="text-verde-epigrafe font-medium mb-2">{{ evento.fecha }} | {{ evento.hora }}</p>
-        <p class="text-gray-600">{{ evento.descripcion }}</p>
-      </div>
+  <!-- Filtros por tipo -->
+  <div class="flex gap-2 overflow-x-auto pb-2 mb-10 justify-start md:justify-center">
+    <button (click)="filtroTipo.set('')"
+      class="px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap border transition-colors"
+      [ngClass]="filtroTipo() === '' ? 'bg-verde-epigrafe text-crema-fondo border-verde-epigrafe' : 'bg-white text-gray-600 border-gray-200 hover:border-verde-epigrafe'">
+      Todos
+    </button>
+    @for (t of tipos; track t.valor) {
+      <button (click)="filtroTipo.set(t.valor)"
+        class="px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap border transition-colors"
+        [ngClass]="filtroTipo() === t.valor ? 'bg-verde-epigrafe text-crema-fondo border-verde-epigrafe' : 'bg-white text-gray-600 border-gray-200 hover:border-verde-epigrafe'">
+        {{ t.etiqueta }}
+      </button>
     }
   </div>
+
+  @if (cargando()) {
+    <div class="space-y-6">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="bg-white rounded-2xl border border-gray-100 h-40 animate-pulse"></div>
+      }
+    </div>
+  } @else if (error()) {
+    <div class="text-center py-16 bg-white rounded-2xl border border-gray-100">
+      <p class="text-gray-500 mb-4">No pudimos cargar los eventos en este momento.</p>
+      <button (click)="cargar()" class="bg-verde-epigrafe text-crema-fondo px-6 py-2.5 rounded-xl font-bold text-sm">Reintentar</button>
+    </div>
+  } @else {
+    @for (grupo of grupos(); track grupo.mes) {
+      <h2 class="text-sm uppercase tracking-widest font-bold text-verde-epigrafe mb-4 mt-2 first:mt-0">{{ grupo.mes }}</h2>
+      <div class="space-y-5 mb-12">
+        @for (e of grupo.eventos; track e.id) {
+          <article class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col sm:flex-row hover:shadow-md transition-shadow">
+            <!-- Fecha -->
+            <div class="sm:w-28 shrink-0 bg-verde-epigrafe text-crema-fondo flex sm:flex-col items-center justify-center gap-2 sm:gap-0 py-3 sm:py-6">
+              <span class="text-3xl sm:text-4xl font-serif font-bold leading-none">{{ dia(e) }}</span>
+              <span class="text-xs uppercase tracking-widest font-semibold">{{ mesCorto(e) }}</span>
+            </div>
+
+            @if (e.imagen) {
+              <img [src]="e.imagen" [alt]="e.titulo" loading="lazy" class="hidden md:block w-44 object-cover">
+            }
+
+            <div class="flex-1 p-5 md:p-6">
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-verde-epigrafe bg-crema-fondo px-2.5 py-1 rounded-full">{{ etiquetaTipo(e.tipo) }}</span>
+                <span class="text-[11px] font-semibold text-gray-500">{{ precio(e) }}</span>
+              </div>
+              <h3 class="text-xl font-serif font-bold text-texto-principal mb-1">{{ e.titulo }}</h3>
+              <p class="text-sm text-verde-epigrafe font-medium mb-3 capitalize">
+                {{ diaSemana(e) }} · {{ e.hora_inicio }}{{ e.hora_fin ? ' – ' + e.hora_fin : '' }} h · {{ e.lugar }}
+              </p>
+              @if (e.libro) {
+                <p class="text-sm text-gray-700 mb-2"><span class="font-semibold">Lectura:</span> <em>{{ e.libro }}</em>{{ e.autor_libro ? ', ' + e.autor_libro : '' }}</p>
+              }
+              <p class="text-sm text-gray-600 leading-relaxed">{{ e.descripcion }}</p>
+
+              <div class="mt-4 flex flex-wrap items-center gap-3">
+                @if (inscritos().has(e.id)) {
+                  <span class="text-sm font-semibold text-verde-epigrafe">✓ Ya estás inscrito</span>
+                } @else if (lugaresRestantes(e) === 0) {
+                  <span class="text-sm font-semibold text-gray-400">Cupo lleno</span>
+                } @else {
+                  <button (click)="alternarInscripcion(e.id)"
+                    class="bg-verde-epigrafe text-crema-fondo px-5 py-2 rounded-xl font-bold text-sm hover:bg-opacity-90 transition-colors">
+                    {{ eventoAbierto() === e.id ? 'Cancelar' : 'Apartar mi lugar' }}
+                  </button>
+                }
+                @if (lugaresRestantes(e) !== null && lugaresRestantes(e)! > 0) {
+                  <span class="text-xs text-gray-500">{{ lugaresRestantes(e) }} lugares disponibles</span>
+                }
+              </div>
+
+              @if (eventoAbierto() === e.id) {
+                <form (ngSubmit)="inscribir(e)" class="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] bg-crema-fondo rounded-xl p-4">
+                  <input type="text" name="nombre" [(ngModel)]="nombre" placeholder="Tu nombre" maxlength="100" required
+                    class="px-3 py-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+                  <input type="email" name="correo" [(ngModel)]="correo" placeholder="Correo electrónico" maxlength="150" required
+                    class="px-3 py-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+                  <button type="submit" [disabled]="enviando()"
+                    class="bg-verde-epigrafe text-crema-fondo px-5 py-2 rounded-lg font-bold text-sm disabled:opacity-50">
+                    {{ enviando() ? 'Enviando...' : 'Confirmar' }}
+                  </button>
+                </form>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    } @empty {
+      <div class="text-center py-16 bg-white rounded-2xl border border-gray-100">
+        <p class="text-gray-500">No hay eventos próximos {{ filtroTipo() ? 'de este tipo' : '' }} por ahora. ¡Vuelve pronto!</p>
+      </div>
+    }
+  }
 </div>

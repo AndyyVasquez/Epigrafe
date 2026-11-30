@@ -4,12 +4,27 @@
       <img src="img/Logopng.png" alt="Epígrafe" class="h-16 md:h-20 w-auto brightness-0 invert transition-all">
     </a>
 
-    <!-- Botón Hamburguesa para Móvil -->
-    <div class="md:hidden flex items-center">
-      <button (click)="toggleMenu()" class="text-crema-fondo focus:outline-none p-2">
+    <!-- Móvil: carrito siempre visible + botón hamburguesa -->
+    <div class="md:hidden flex items-center gap-1">
+      <a routerLink="/pickup/resumen" (click)="closeMenu()" aria-label="Ver carrito de pickup"
+        class="relative p-2 text-crema-fondo hover:text-white transition-colors">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+        </svg>
+        @if (carrito.cantidad() > 0) {
+          <span class="absolute -top-0.5 -right-0.5 min-w-[1.25rem] h-5 px-1 rounded-full bg-crema-fondo text-verde-epigrafe text-[11px] font-bold flex items-center justify-center shadow">
+            {{ carrito.cantidad() }}
+          </span>
+        }
+      </a>
+      <button (click)="toggleMenu()" class="text-crema-fondo focus:outline-none p-2" [attr.aria-expanded]="menuOpen" aria-label="Abrir menú">
         <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path *ngIf="!menuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
-          <path *ngIf="menuOpen" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          @if (!menuOpen) {
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+          } @else {
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+          }
         </svg>
       </button>
     </div>
@@ -113,6 +128,7 @@
                 <a routerLink="/admin/dashboard" class="block px-5 py-3 hover:bg-crema-fondo hover:text-verde-epigrafe transition-colors">Panel de administración</a>
               }
               @if (user.rol === 'Administrador' || user.rol === 'Editor') {
+                <a routerLink="/admin/eventos" class="block px-5 py-3 hover:bg-crema-fondo hover:text-verde-epigrafe transition-colors">Gestión de eventos</a>
                 <a routerLink="/editor/catalogo" class="block px-5 py-3 hover:bg-crema-fondo hover:text-verde-epigrafe transition-colors">Editor de catálogo</a>
               }
 
@@ -148,30 +164,69 @@
               d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
           </svg>
           <span class="hidden lg:inline text-sm">Pickup</span>
+          @if (carrito.cantidad() > 0) {
+            <span class="absolute -top-2 left-3.5 min-w-[1.25rem] h-5 px-1 rounded-full bg-crema-fondo text-verde-epigrafe text-[11px] font-bold flex items-center justify-center shadow">
+              {{ carrito.cantidad() }}
+            </span>
+          }
         </a>
       </li>
     </ul>
   </div>
 
   <!-- Menú Desplegable para Móvil -->
-  <div *ngIf="menuOpen" class="md:hidden bg-amber-900 text-crema-fondo border-t border-amber-800 px-6 py-4 space-y-3">
-    <a routerLink="/" (click)="closeMenu()" class="block py-2 font-medium hover:text-white transition-colors">Inicio</a>
-    <a routerLink="/menu/bebidas" (click)="closeMenu()" class="block py-2 font-medium hover:text-white transition-colors">Menú de Bebidas y Postres</a>
-    <a routerLink="/libreria/novedades" (click)="closeMenu()" class="block py-2 font-medium hover:text-white transition-colors">Librería (Novedades)</a>
-    <a routerLink="/clublectura" (click)="closeMenu()" class="block py-2 font-medium hover:text-white transition-colors">Club de Lectura</a>
-    <a routerLink="/contacto/mensaje" (click)="closeMenu()" class="block py-2 font-medium hover:text-white transition-colors">Contacto / Escríbenos</a>
+  @if (menuOpen) {
+    <div class="md:hidden bg-verde-epigrafe text-crema-fondo border-t border-white/10 px-6 pb-6 pt-2 max-h-[calc(100vh-6rem)] overflow-y-auto">
+      <a routerLink="/" (click)="closeMenu()" class="block py-3 font-medium border-b border-white/10">Inicio</a>
 
-    <div class="pt-3 border-t border-amber-800">
-  @if (authService.user$ | async; as user) {
-    <!-- Al dar clic en el nombre va al perfil y cierra el menú -->
-    <a routerLink="/profile" (click)="closeMenu()" class="block text-sm font-semibold mb-2 hover:text-white transition-colors">
-      Hola, {{ user.nombre }} (Ver perfil)
-    </a>
-    <button (click)="cerrarSesion()" class="w-full text-left py-2 text-red-200 font-medium">Cerrar sesión</button>
-  } @else {
-    <a routerLink="/login" (click)="closeMenu()" class="block py-2 font-bold text-white">Iniciar Sesión</a>
-    <a routerLink="/registro" (click)="closeMenu()" class="block py-2 font-medium text-amber-200">¡Regístrate!</a>
+      <p class="pt-4 pb-1 text-[11px] uppercase tracking-widest text-crema-fondo/60 font-semibold">Menú</p>
+      <a routerLink="/menu/bebidas" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Bebidas de Especialidad</a>
+      <a routerLink="/menu/postres" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Panadería y Postres</a>
+      <a routerLink="/menu/promociones" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Promociones del Día</a>
+
+      <p class="pt-4 pb-1 text-[11px] uppercase tracking-widest text-crema-fondo/60 font-semibold">Librería</p>
+      <a routerLink="/libreria/novedades" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Novedades</a>
+      <a routerLink="/libreria/clasicos" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Clásicos Literarios</a>
+      <a routerLink="/libreria/ediciones-merch" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Ediciones Especiales y Merch</a>
+      <a routerLink="/libreria/catalogo" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Catálogo Completo</a>
+
+      <p class="pt-4 pb-1 text-[11px] uppercase tracking-widest text-crema-fondo/60 font-semibold">Comunidad</p>
+      <a routerLink="/clublectura" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Club de Lectura</a>
+      <a routerLink="/eventos" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Eventos Culturales</a>
+      <a routerLink="/beneficios" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Beneficios Epígrafes</a>
+
+      <p class="pt-4 pb-1 text-[11px] uppercase tracking-widest text-crema-fondo/60 font-semibold">Contacto</p>
+      <a routerLink="/contacto/ubicacion" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Ubicación y Horarios</a>
+      <a routerLink="/contacto/faq" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Preguntas Frecuentes</a>
+      <a routerLink="/contacto/facturacion" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Facturación</a>
+      <a routerLink="/contacto/mensaje" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Escríbenos</a>
+
+      <a routerLink="/pickup/resumen" (click)="closeMenu()"
+        class="mt-5 flex items-center justify-between bg-crema-fondo text-verde-epigrafe rounded-xl px-4 py-3 font-bold">
+        <span>Mi carrito de pickup</span>
+        <span class="text-sm">{{ carrito.cantidad() }} {{ carrito.cantidad() === 1 ? 'producto' : 'productos' }}</span>
+      </a>
+
+      <div class="mt-5 pt-4 border-t border-white/10">
+        @if (authService.user$ | async; as user) {
+          <p class="text-sm font-semibold mb-2">Hola, {{ user.nombre }}</p>
+          <a routerLink="/profile" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Mi Perfil y Contraseña</a>
+          <a routerLink="/mi-pedido" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Seguimiento de mi Pedido</a>
+          @if (user.rol === 'Administrador') {
+            <a routerLink="/admin/dashboard" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Panel de administración</a>
+          }
+          @if (user.rol === 'Administrador' || user.rol === 'Editor') {
+            <a routerLink="/admin/eventos" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Gestión de eventos</a>
+            <a routerLink="/editor/catalogo" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Editor de catálogo</a>
+          }
+          <button (click)="cerrarSesion()" class="w-full text-left py-2 pl-2 mt-1 text-red-200 font-medium">Cerrar sesión</button>
+        } @else {
+          <div class="grid grid-cols-2 gap-3">
+            <a routerLink="/login" (click)="closeMenu()" class="text-center py-2.5 rounded-xl border border-crema-fondo/60 font-semibold">Iniciar Sesión</a>
+            <a routerLink="/registro" (click)="closeMenu()" class="text-center py-2.5 rounded-xl bg-crema-fondo text-verde-epigrafe font-bold">Regístrate</a>
+          </div>
+        }
+      </div>
+    </div>
   }
-</div>
-  </div>
 </nav>

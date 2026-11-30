@@ -3,11 +3,15 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ToastService } from '../../services/toast.service';
+import { API_BASE, AuthService } from '../../auth.service';
+import { AdminNavbarComponent } from '../admin-navbar/admin-navbar';
+
+const MAX_IMAGEN_BYTES = 3 * 1024 * 1024;
 
 @Component({
   selector: 'app-editor-libreria',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AdminNavbarComponent],
   templateUrl: './editorlibreria.component.html',
   styleUrl: './editorlibreria.component.css'
 })
@@ -15,102 +19,123 @@ export class EditorLibreria implements OnInit {
   productos: any[] = [];
   categoriaActiva: string = 'libro';
   busqueda: string = '';
-  
+  guardando = false;
+  esAdmin = false;
+
+  readonly categorias = [
+    { id: 'libro', etiqueta: 'Libros' },
+    { id: 'bebida', etiqueta: 'Bebidas' },
+    { id: 'postre', etiqueta: 'Postres' },
+    { id: 'promocion', etiqueta: 'Promociones' },
+    { id: 'merch', etiqueta: 'Merch' },
+  ];
+
   // Control de edición
   modoEdicion: boolean = false;
   productoEditandoId: number | null = null;
 
-  nuevo = {
-    categoria: 'libro',
-    titulo: '',
-    autor: '',
-    descripcion: '',
-    precio: 0,
-    stock: 0,
-    imagen: '',
-    tipo_etiqueta: 'General'
-  };
+  nuevo = this.productoVacio('libro');
 
-  private apiUrl = 'https://epigrafe.onrender.com/api/catalogo';
+  private apiUrl = `${API_BASE}/catalogo`;
 
-  constructor(private http: HttpClient, private toast: ToastService, private cdr: ChangeDetectorRef) {}
+  constructor(
+    private http: HttpClient,
+    private toast: ToastService,
+    private cdr: ChangeDetectorRef,
+    auth: AuthService
+  ) {
+    auth.user$.subscribe((u) => (this.esAdmin = u?.rol === 'Administrador'));
+  }
 
   ngOnInit() {
     this.cargarCatalogo();
   }
 
-cargarCatalogo() {
+  get etiquetaCategoria(): string {
+    const e = this.categorias.find((c) => c.id === this.categoriaActiva)?.etiqueta || 'Producto';
+    return e.replace(/s$/, '').replace(/ione$/, 'ión');
+  }
+
+  private productoVacio(categoria: string) {
+    return { categoria, titulo: '', autor: '', descripcion: '', precio: 0, stock: 0, imagen: '', tipo_etiqueta: 'General' };
+  }
+
+  cargarCatalogo() {
     this.http.get<any[]>(this.apiUrl).subscribe({
       next: (data) => {
         this.productos = data || [];
-        this.cdr.detectChanges();
+        this.cdr.markForCheck();
       },
       error: () => {
         this.productos = [];
-        this.toast.info('Error al cargar el inventario.');
+        this.toast.error('Error al cargar el inventario.');
+        this.cdr.markForCheck();
       }
     });
   }
+
   cambiarPestana(cat: string) {
     this.categoriaActiva = cat;
     this.cancelarEdicion();
-    this.nuevo.categoria = cat;
-    this.cdr.detectChanges();
   }
 
   get productosFiltrados() {
-    return this.productos.filter(p => {
-      // Compara que la categoría coincida (asegurando minúsculas)
-      const catProducto = (p.categoria || '').trim().toLowerCase();
-      const catActiva = (this.categoriaActiva || '').trim().toLowerCase();
-      const coincideCat = catProducto === catActiva;
-
-      // Si no hay texto en el buscador, por defecto pasan todos los de la categoría
-      if (!this.busqueda || this.busqueda.trim() === '') {
-        return coincideCat;
-      }
-
-      // Si hay texto, filtramos por título o nombre
-      const texto = (p.titulo || p.nombre || '').toLowerCase();
-      const coincideBusqueda = texto.includes(this.busqueda.toLowerCase());
-
-      return coincideCat && coincideBusqueda;
+    const catActiva = this.categoriaActiva.trim().toLowerCase();
+    const q = this.busqueda.trim().toLowerCase();
+    return this.productos.filter((p) => {
+      if ((p.categoria || '').trim().toLowerCase() !== catActiva) return false;
+      return !q || (p.titulo || p.nombre || '').toLowerCase().includes(q);
     });
   }
 
   onFileSelected(event: any) {
-    const file: File = event.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        this.nuevo.imagen = reader.result as string;
-      };
-      reader.readAsDataURL(file);
+    const file: File | undefined = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.toast.error('Selecciona un archivo de imagen.');
+      return;
     }
+    if (file.size > MAX_IMAGEN_BYTES) {
+      this.toast.error('La imagen pesa más de 3 MB. Usa una más ligera.');
+      event.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.nuevo.imagen = reader.result as string;
+      this.cdr.markForCheck();
+    };
+    reader.readAsDataURL(file);
   }
 
   guardarProducto() {
-    if (this.modoEdicion && this.productoEditandoId !== null) {
-      // Petición PUT para actualizar
-      this.http.put(`${this.apiUrl}/${this.productoEditandoId}`, this.nuevo).subscribe({
-        next: () => {
-          this.toast.info('¡Producto actualizado con éxito!');
-          this.cargarCatalogo();
-          this.cancelarEdicion();
-        },
-        error: () => this.toast.info('Error al actualizar el producto.')
-      });
-    } else {
-      // Petición POST para crear nuevo
-      this.http.post(this.apiUrl, this.nuevo).subscribe({
-        next: () => {
-          this.toast.info('¡Producto creado con éxito!');
-          this.cargarCatalogo();
-          this.limpiarFormulario();
-        },
-        error: () => this.toast.info('Error al guardar el producto.')
-      });
+    if (!this.nuevo.titulo.trim()) {
+      this.toast.error('Escribe el nombre del producto.');
+      return;
     }
+    if (!(Number(this.nuevo.precio) >= 0) || !Number.isInteger(Number(this.nuevo.stock)) || Number(this.nuevo.stock) < 0) {
+      this.toast.error('Revisa el precio y el stock (números mayores o iguales a 0).');
+      return;
+    }
+    const datos = { ...this.nuevo, precio: Number(this.nuevo.precio), stock: Number(this.nuevo.stock) };
+    const peticion = this.modoEdicion && this.productoEditandoId !== null
+      ? this.http.put(`${this.apiUrl}/${this.productoEditandoId}`, datos)
+      : this.http.post(this.apiUrl, datos);
+
+    this.guardando = true;
+    peticion.subscribe({
+      next: () => {
+        this.toast.exito(this.modoEdicion ? 'Producto actualizado.' : 'Producto agregado al catálogo.');
+        this.guardando = false;
+        this.cancelarEdicion();
+        this.cargarCatalogo();
+      },
+      error: (err) => {
+        this.guardando = false;
+        this.toast.error(err?.error?.error || 'No se pudo guardar el producto.');
+        this.cdr.markForCheck();
+      }
+    });
   }
 
   cargarParaEditar(item: any) {
@@ -118,11 +143,11 @@ cargarCatalogo() {
     this.productoEditandoId = item.id;
     this.nuevo = {
       categoria: item.categoria,
-      titulo: item.titulo || item.nombre,
+      titulo: item.titulo || item.nombre || '',
       autor: item.autor || '',
       descripcion: item.descripcion || '',
-      precio: item.precio,
-      stock: item.stock,
+      precio: Number(item.precio) || 0,
+      stock: Number(item.stock) || 0,
       imagen: item.imagen || '',
       tipo_etiqueta: item.tipo_etiqueta || 'General'
     };
@@ -132,31 +157,17 @@ cargarCatalogo() {
   cancelarEdicion() {
     this.modoEdicion = false;
     this.productoEditandoId = null;
-    this.limpiarFormulario();
+    this.nuevo = this.productoVacio(this.categoriaActiva);
   }
 
-  limpiarFormulario() {
-    this.nuevo = {
-      categoria: this.categoriaActiva,
-      titulo: '',
-      autor: '',
-      descripcion: '',
-      precio: 0,
-      stock: 0,
-      imagen: '',
-      tipo_etiqueta: 'General'
-    };
-  }
-
-eliminarProducto(id: number) {
-    this.http.delete(`${this.apiUrl}/${id}`).subscribe({
+  eliminarProducto(item: any) {
+    if (!confirm(`¿Eliminar "${item.titulo || item.nombre}" del catálogo? Esta acción no se puede deshacer.`)) return;
+    this.http.delete(`${this.apiUrl}/${item.id}`).subscribe({
       next: () => {
-        this.toast.info('Producto eliminado correctamente.');
+        this.toast.info('Producto eliminado.');
         this.cargarCatalogo();
       },
-      error: () => {
-        this.toast.info('No se pudo eliminar el producto.');
-      }
+      error: (err) => this.toast.error(err?.error?.error || 'No se pudo eliminar el producto.')
     });
   }
 }

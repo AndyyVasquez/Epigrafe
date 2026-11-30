@@ -10,7 +10,7 @@
   </div>
 
   <div class="flex justify-center border-b border-gray-200 mb-12">
-    <div class="flex space-x-8 text-base font-medium">
+    <div class="flex gap-6 md:gap-8 text-sm md:text-base font-medium overflow-x-auto whitespace-nowrap px-2 -mb-px">
       <a routerLink="/menu/bebidas"
          routerLinkActive="border-verde-epigrafe text-verde-epigrafe"
          class="pb-4 border-b-2 border-transparent hover:text-verde-epigrafe transition-colors px-2">
@@ -30,11 +30,11 @@
   </div>
 
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-    @for (bebida of bebidas; track bebida.nombre) {
+    @for (bebida of bebidas; track bebida.id) {
       <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow">
         <div>
           <div class="relative overflow-hidden rounded-xl mb-4 h-48 bg-gray-50 flex items-center justify-center">
-            <img [src]="bebida.imagen || '/img/default.jpg'" [alt]="bebida.nombre" class="w-full h-full object-cover">
+            <img [src]="bebida.imagen || 'img/Logopng.png'" [alt]="bebida.titulo || bebida.nombre" class="w-full h-full object-cover">
           </div>
 
           <span class="inline-block text-xs font-bold uppercase tracking-wider text-verde-epigrafe bg-crema-fondo px-2.5 py-1 rounded-full mb-4">
@@ -43,7 +43,7 @@
 
           <div class="flex justify-between items-baseline mb-2">
             <h3 class="text-xl font-serif font-bold text-texto-principal">
-              {{ bebida.nombre }}
+              {{ bebida.titulo || bebida.nombre }}
             </h3>
             <span class="text-lg font-bold text-verde-epigrafe ml-2">
               ${{ bebida.precio }}

@@ -1,35 +1,71 @@
-<div class="max-w-5xl mx-auto px-8 py-16">
+<div class="max-w-5xl mx-auto px-6 md:px-8 py-16">
   <!-- Encabezado con impacto -->
   <div class="text-center mb-16">
-    <h1 class="text-5xl font-serif font-bold text-verde-epigrafe mb-6">Club de Lectura Epígrafe</h1>
-    <p class="text-xl text-gray-700 max-w-2xl mx-auto">Un espacio donde las historias encuentran su lugar. Únete a nuestras sesiones mensuales, conoce a otros apasionados por las letras y profundiza en tus lecturas favoritas.</p>
+    <h1 class="text-4xl md:text-5xl font-serif font-bold text-verde-epigrafe mb-6">Club de Lectura Epígrafe</h1>
+    <p class="text-lg md:text-xl text-gray-700 max-w-2xl mx-auto">Un espacio donde las historias encuentran su lugar. Únete a nuestras sesiones mensuales, conoce a otros apasionados por las letras y profundiza en tus lecturas favoritas.</p>
   </div>
 
   <!-- Secciones informativas -->
   <div class="grid md:grid-cols-2 gap-12 mb-16">
     <div>
-      <h2 class="text-2xl font-bold mb-4">¿De qué trata?</h2>
+      <h2 class="text-2xl font-serif font-bold mb-4">¿De qué trata?</h2>
       <p class="text-gray-600 leading-relaxed">Nos reunimos una vez al mes para analizar una obra seleccionada por la comunidad. No solo leemos; debatimos, compartimos perspectivas y construimos comunidad entre café y buenos libros.</p>
     </div>
     <div>
-      <h2 class="text-2xl font-bold mb-4">¿Cómo formar parte?</h2>
+      <h2 class="text-2xl font-serif font-bold mb-4">¿Cómo formar parte?</h2>
       <ol class="list-decimal list-inside text-gray-600 space-y-2">
-        <li>Regístrate en nuestro formulario.</li>
-        <li>Recibe la selección mensual vía correo.</li>
-        <li>Asiste a nuestra reunión presencial en la sucursal.</li>
+        <li>Inscríbete a la próxima sesión con el formulario.</li>
+        <li>Consigue el libro en nuestra librería (¡con descuento para miembros!).</li>
+        <li>Asiste a la reunión presencial en la sucursal.</li>
       </ol>
     </div>
   </div>
 
-  <!-- Formulario de Registro (integrado visualmente) -->
-  <div class="bg-crema-fondo p-8 rounded-2xl border border-gray-100 shadow-lg">
-    <h3 class="text-2xl font-bold mb-6 text-center">Inscríbete a la próxima sesión</h3>
-    <form class="grid gap-4 md:grid-cols-2">
-      <input type="text" placeholder="Tu nombre completo" class="p-3 rounded-lg border">
-      <input type="email" placeholder="Correo electrónico" class="p-3 rounded-lg border">
-      <button class="md:col-span-2 bg-verde-epigrafe text-white font-bold py-3 rounded-lg hover:bg-opacity-90">
-        ¡Quiero unirme al Club!
-      </button>
-    </form>
+  <!-- Próximas sesiones -->
+  @if (!cargando() && sesiones().length > 0) {
+    <h2 class="text-sm uppercase tracking-widest font-bold text-verde-epigrafe mb-4">Próximas sesiones</h2>
+    <div class="grid sm:grid-cols-2 gap-4 mb-12">
+      @for (s of sesiones(); track s.id; let primera = $first) {
+        <div class="rounded-2xl border p-5 flex gap-4 items-start"
+          [ngClass]="primera ? 'bg-verde-epigrafe text-crema-fondo border-verde-epigrafe' : 'bg-white border-gray-100 shadow-sm'">
+          @if (s.imagen) {
+            <img [src]="s.imagen" [alt]="s.libro || s.titulo" class="h-20 w-16 object-cover rounded-lg shadow shrink-0">
+          }
+          <div>
+            @if (primera) { <span class="text-[10px] font-bold uppercase tracking-wider bg-crema-fondo text-verde-epigrafe px-2 py-0.5 rounded-full">Próxima</span> }
+            <p class="font-serif font-bold text-lg mt-1 leading-tight">{{ s.libro || s.titulo }}</p>
+            @if (s.autor_libro) { <p class="text-sm opacity-80">{{ s.autor_libro }}</p> }
+            <p class="text-sm mt-2 font-medium" [class.text-verde-epigrafe]="!primera">{{ fecha(s) }}</p>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Formulario de Registro -->
+  <div class="bg-white p-8 rounded-2xl border border-gray-100 shadow-lg">
+    <h3 class="text-2xl font-serif font-bold mb-2 text-center">Inscríbete a la próxima sesión</h3>
+    @if (sesiones()[0]; as s) {
+      <p class="text-center text-sm text-gray-500 mb-6">{{ s.libro || s.titulo }} · {{ fecha(s) }}</p>
+    } @else if (!cargando()) {
+      <p class="text-center text-sm text-gray-500 mb-6">
+        Aún no hay una sesión programada. Revisa nuestros <a routerLink="/eventos" class="text-verde-epigrafe underline font-semibold">eventos</a>.
+      </p>
+    }
+
+    @if (inscrito()) {
+      <p class="text-center text-verde-epigrafe font-bold py-4">¡Listo! Te esperamos en la próxima reunión. ✓</p>
+    } @else {
+      <form (ngSubmit)="inscribir()" class="grid gap-4 md:grid-cols-2">
+        <input type="text" name="nombre" [(ngModel)]="nombre" maxlength="100" required placeholder="Tu nombre completo"
+          class="p-3 rounded-lg border focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        <input type="email" name="correo" [(ngModel)]="correo" maxlength="150" required placeholder="Correo electrónico"
+          class="p-3 rounded-lg border focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        <button type="submit" [disabled]="enviando() || (!cargando() && sesiones().length === 0)"
+          class="md:col-span-2 bg-verde-epigrafe text-crema-fondo font-bold py-3 rounded-lg hover:bg-opacity-90 disabled:opacity-50">
+          {{ enviando() ? 'Enviando...' : '¡Quiero unirme al Club!' }}
+        </button>
+      </form>
+    }
   </div>
 </div>

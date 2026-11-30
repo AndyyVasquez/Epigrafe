@@ -1,8 +1,10 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ToastService } from '../../services/toast.service';
+import { API_BASE } from '../../auth.service';
+import { AdminNavbarComponent } from '../admin-navbar/admin-navbar';
 
 interface UsuarioAdmin {
   id: number;
@@ -22,9 +24,12 @@ interface PedidoPickup {
   nombre_cliente: string;
   correo_cliente: string;
   telefono_cliente: string;
-  total: number;
+  productos: { titulo?: string; nombre?: string }[] | string;
+  total: number | string;
   estado: string;
   creado_en: string;
+  pago_referencia?: string | null;
+  pago_ultimos4?: string | null;
 }
 
 interface RelojVinculado {
@@ -36,27 +41,58 @@ interface RelojVinculado {
   correo: string;
 }
 
+type Pestana = 'pedidos' | 'usuarios' | 'relojes';
+
+export const ESTADOS_PEDIDO = ['Preparando en mostrador', '¡Pedido listo para recoger!', 'Entregado', 'Cancelado'];
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, AdminNavbarComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
-export class Dashboard implements OnInit {
+export class Dashboard implements OnInit, OnDestroy {
+  pestana = signal<Pestana>('pedidos');
+  readonly estados = ESTADOS_PEDIDO;
+
   usuarios = signal<UsuarioAdmin[]>([]);
   cargando = signal(true);
   error = signal('');
   procesandoId = signal<number | null>(null);
+  busquedaUsuario = signal('');
 
-  // NUEVOS SIGNALS PARA GESTIÓN DE PEDIDOS EN EL DASHBOARD
   pedidos = signal<PedidoPickup[]>([]);
-  cargandoPedidos = signal(false);
+  cargandoPedidos = signal(true);
+  filtroPedidos = signal<'activos' | 'todos'>('activos');
+  actualizandoPedido = signal<number | null>(null);
 
   // V2 — Relojes Wear OS vinculados a una cuenta del personal
   relojes = signal<RelojVinculado[]>([]);
   codigoReloj = signal('');
   vinculandoReloj = signal(false);
+
+  private intervalo: ReturnType<typeof setInterval> | null = null;
+
+  // ── Indicadores ──
+  pedidosActivos = computed(() => this.pedidos().filter((p) => !['Entregado', 'Cancelado'].includes(p.estado)));
+  listosParaRecoger = computed(() => this.pedidos().filter((p) => p.estado === '¡Pedido listo para recoger!').length);
+  ventasHoy = computed(() => {
+    const hoy = new Date().toDateString();
+    return this.pedidos()
+      .filter((p) => p.estado !== 'Cancelado' && new Date(p.creado_en).toDateString() === hoy)
+      .reduce((acc, p) => acc + Number(p.total || 0), 0);
+  });
+  usuariosHabilitados = computed(() => this.usuarios().filter((u) => u.habilitado).length);
+
+  pedidosVisibles = computed(() => (this.filtroPedidos() === 'activos' ? this.pedidosActivos() : this.pedidos()));
+  usuariosVisibles = computed(() => {
+    const q = this.busquedaUsuario().trim().toLowerCase();
+    if (!q) return this.usuarios();
+    return this.usuarios().filter((u) =>
+      `${u.nombre} ${u.apellidos || ''} ${u.correo}`.toLowerCase().includes(q)
+    );
+  });
 
   constructor(private http: HttpClient, private toast: ToastService) {}
 
@@ -65,27 +101,19 @@ export class Dashboard implements OnInit {
     this.cargarPedidos();
     this.cargarRelojes();
 
-    // Polling cada 10 segundos para actualizar pedidos en tiempo real en el panel de admin
-    setInterval(() => {
-      this.cargarPedidos();
-    }, 10000);
+    // Actualiza los pedidos cada 10 s (y se detiene al salir del panel).
+    this.intervalo = setInterval(() => this.cargarPedidos(), 10000);
   }
 
-  private headers() {
-    const token = localStorage.getItem('token');
-    return { Authorization: `Bearer ${token}` };
+  ngOnDestroy() {
+    if (this.intervalo) clearInterval(this.intervalo);
   }
 
   async cargarUsuarios() {
     this.cargando.set(true);
     this.error.set('');
     try {
-      const datos = await firstValueFrom(
-        this.http.get<UsuarioAdmin[]>('https://epigrafe.onrender.com/api/admin/usuarios', {
-          headers: this.headers(),
-        })
-      );
-      this.usuarios.set(datos);
+      this.usuarios.set(await firstValueFrom(this.http.get<UsuarioAdmin[]>(`${API_BASE}/admin/usuarios`)));
     } catch (err: any) {
       this.error.set(err?.error?.error || 'No se pudo cargar la lista de usuarios.');
     } finally {
@@ -93,80 +121,85 @@ export class Dashboard implements OnInit {
     }
   }
 
-  // NUEVO: Cargar pedidos desde Render
   async cargarPedidos() {
     try {
-      const datos = await firstValueFrom(
-        this.http.get<PedidoPickup[]>('https://epigrafe.onrender.com/api/pedidos')
-      );
-      this.pedidos.set(datos);
+      this.pedidos.set(await firstValueFrom(this.http.get<PedidoPickup[]>(`${API_BASE}/pedidos`)));
     } catch (err: any) {
       console.error('Error al cargar pedidos:', err);
+    } finally {
+      this.cargandoPedidos.set(false);
     }
   }
 
-  // NUEVO: Cambiar estatus de pedido y sincronizar con el reloj Wear OS
-  async actualizarEstadoPedido(pedidoId: number, event: any) {
-    const nuevoEstado = event.target.value;
+  resumenProductos(p: PedidoPickup): string {
+    let lista = p.productos;
+    if (typeof lista === 'string') {
+      try { lista = JSON.parse(lista); } catch { return ''; }
+    }
+    if (!Array.isArray(lista)) return '';
+    const conteo = new Map<string, number>();
+    for (const item of lista) {
+      const n = item.titulo || item.nombre || 'Producto';
+      conteo.set(n, (conteo.get(n) || 0) + 1);
+    }
+    return [...conteo.entries()].map(([n, c]) => (c > 1 ? `${c}× ${n}` : n)).join(', ');
+  }
+
+  claseEstado(estado: string): string {
+    switch (estado) {
+      case '¡Pedido listo para recoger!': return 'bg-green-100 text-green-800';
+      case 'Entregado': return 'bg-gray-100 text-gray-600';
+      case 'Cancelado': return 'bg-red-100 text-red-700';
+      default: return 'bg-amber-100 text-amber-800';
+    }
+  }
+
+  // Cambiar estatus de pedido (se sincroniza con el reloj Wear OS)
+  async actualizarEstadoPedido(pedido: PedidoPickup, event: Event) {
+    const select = event.target as HTMLSelectElement;
+    const nuevoEstado = select.value;
+    if (nuevoEstado === pedido.estado) return;
+    if (nuevoEstado === 'Cancelado' && !confirm(`¿Cancelar el pedido #${pedido.id}?`)) {
+      select.value = pedido.estado;
+      return;
+    }
+    this.actualizandoPedido.set(pedido.id);
     try {
-      await firstValueFrom(
-        this.http.patch(`https://epigrafe.onrender.com/api/pedidos/${pedidoId}/estado`, {
-          estado: nuevoEstado,
-        })
-      );
-
-      // Actualizamos el signal localmente de forma reactiva
-      this.pedidos.update((lista) =>
-        lista.map((p) => (p.id === pedidoId ? { ...p, estado: nuevoEstado } : p))
-      );
-
-      this.toast.info(`Estado del pedido #${pedidoId} actualizado a: ${nuevoEstado}`);
+      await firstValueFrom(this.http.patch(`${API_BASE}/pedidos/${pedido.id}/estado`, { estado: nuevoEstado }));
+      this.pedidos.update((lista) => lista.map((p) => (p.id === pedido.id ? { ...p, estado: nuevoEstado } : p)));
+      this.toast.exito(`Pedido #${pedido.id}: ${nuevoEstado}`);
     } catch (err: any) {
-      this.toast.error('No se pudo actualizar el estado del pedido.');
+      select.value = pedido.estado;
+      this.toast.error(err?.error?.error || 'No se pudo actualizar el estado del pedido.');
+    } finally {
+      this.actualizandoPedido.set(null);
     }
   }
 
   async toggleHabilitado(usuario: UsuarioAdmin) {
-    // ... (tu código existente de usuarios)
     const nuevoEstado = !usuario.habilitado;
+    if (!nuevoEstado && !confirm(`¿Deshabilitar la cuenta de ${usuario.nombre}? Se cerrarán sus sesiones abiertas.`)) return;
     this.procesandoId.set(usuario.id);
-
     try {
-      await firstValueFrom(
-        this.http.patch(
-          `https://epigrafe.onrender.com/api/admin/usuarios/${usuario.id}/estado`,
-          { habilitado: nuevoEstado },
-          { headers: this.headers() }
-        )
-      );
-
-      this.usuarios.update((lista) =>
-        lista.map((u) => (u.id === usuario.id ? { ...u, habilitado: nuevoEstado } : u))
-      );
-
-      this.toast.info(nuevoEstado ? `Cuenta de ${usuario.nombre} habilitada.` : `Cuenta de ${usuario.nombre} deshabilitada.`);
+      await firstValueFrom(this.http.patch(`${API_BASE}/admin/usuarios/${usuario.id}/estado`, { habilitado: nuevoEstado }));
+      this.usuarios.update((lista) => lista.map((u) => (u.id === usuario.id ? { ...u, habilitado: nuevoEstado } : u)));
+      this.toast.exito(nuevoEstado ? `Cuenta de ${usuario.nombre} habilitada.` : `Cuenta de ${usuario.nombre} deshabilitada.`);
     } catch (err: any) {
-      this.toast.info(err?.error?.error || 'No se pudo actualizar el estado de la cuenta.');
+      this.toast.error(err?.error?.error || 'No se pudo actualizar el estado de la cuenta.');
     } finally {
       this.procesandoId.set(null);
     }
   }
 
   async toggleRequiereCambioPassword(usuario: UsuarioAdmin) {
-    // ... (tu código existente)
     const nuevoValor = !usuario.requiere_cambio_password;
     this.procesandoId.set(usuario.id);
     try {
       await firstValueFrom(
-        this.http.patch(
-          `https://epigrafe.onrender.com/api/admin/usuarios/${usuario.id}/requiere-cambio-password`,
-          { requiereCambioPassword: nuevoValor },
-          { headers: this.headers() }
-        )
+        this.http.patch(`${API_BASE}/admin/usuarios/${usuario.id}/requiere-cambio-password`, { requiereCambioPassword: nuevoValor })
       );
-      this.usuarios.update((lista) =>
-        lista.map((u) => (u.id === usuario.id ? { ...u, requiere_cambio_password: nuevoValor } : u))
-      );
+      this.usuarios.update((lista) => lista.map((u) => (u.id === usuario.id ? { ...u, requiere_cambio_password: nuevoValor } : u)));
+      this.toast.exito(nuevoValor ? `${usuario.nombre} deberá cambiar su contraseña.` : 'Requisito de cambio retirado.');
     } catch (err: any) {
       this.toast.error(err?.error?.error || 'No se pudo actualizar el usuario.');
     } finally {
@@ -177,10 +210,7 @@ export class Dashboard implements OnInit {
   // V2 — Vinculación de relojes: el reloj muestra un código de 6 dígitos y aquí se confirma.
   async cargarRelojes() {
     try {
-      const datos = await firstValueFrom(
-        this.http.get<RelojVinculado[]>('https://epigrafe.onrender.com/api/reloj/dispositivos')
-      );
-      this.relojes.set(datos);
+      this.relojes.set(await firstValueFrom(this.http.get<RelojVinculado[]>(`${API_BASE}/reloj/dispositivos`)));
     } catch (err: any) {
       console.error('Error al cargar relojes:', err);
     }
@@ -200,9 +230,7 @@ export class Dashboard implements OnInit {
     }
     this.vinculandoReloj.set(true);
     try {
-      await firstValueFrom(
-        this.http.post('https://epigrafe.onrender.com/api/reloj/vinculacion/confirmar', { codigo })
-      );
+      await firstValueFrom(this.http.post(`${API_BASE}/reloj/vinculacion/confirmar`, { codigo }));
       this.toast.exito('Reloj vinculado. En unos segundos mostrará los pedidos.');
       this.codigoReloj.set('');
       // El token se crea cuando el reloj lo recoge; se recarga la lista un poco después.
@@ -215,10 +243,9 @@ export class Dashboard implements OnInit {
   }
 
   async desvincularReloj(reloj: RelojVinculado) {
+    if (!confirm('¿Desvincular este reloj? Dejará de mostrar pedidos.')) return;
     try {
-      await firstValueFrom(
-        this.http.delete(`https://epigrafe.onrender.com/api/reloj/dispositivos/${reloj.jti}`)
-      );
+      await firstValueFrom(this.http.delete(`${API_BASE}/reloj/dispositivos/${reloj.jti}`));
       this.relojes.update((lista) => lista.filter((r) => r.jti !== reloj.jti));
       this.toast.info('Reloj desvinculado. Ya no puede ver ni modificar pedidos.');
     } catch (err: any) {
@@ -235,5 +262,9 @@ export class Dashboard implements OnInit {
       hour: '2-digit',
       minute: '2-digit',
     });
+  }
+
+  hora(fecha: string): string {
+    return new Date(fecha).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 }

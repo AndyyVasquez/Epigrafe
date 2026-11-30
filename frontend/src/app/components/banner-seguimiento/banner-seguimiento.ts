@@ -48,7 +48,7 @@ export class BannerSeguimientoComponent implements OnInit, OnDestroy {
         if (pedidos && pedidos.length > 0) {
           // Tomamos el último pedido registrado y filtramos si no está entregado
           const ultimo = pedidos[0];
-          if (ultimo.estado !== 'Entregado') {
+          if (!['Entregado', 'Cancelado'].includes(ultimo.estado)) {
             this.pedidoActivo.set(ultimo);
           } else {
             this.pedidoActivo.set(null);

@@ -6,7 +6,12 @@ export const authGuard: CanActivateFn = (route, state) => {
   const router = inject(Router);
   const toast = inject(ToastService);
   const token = localStorage.getItem('token');
-  const usuarioInfo = JSON.parse(localStorage.getItem('usuario') || '{}');
+  let usuarioInfo: any = {};
+  try {
+    usuarioInfo = JSON.parse(localStorage.getItem('usuario') || '{}') || {};
+  } catch {
+    /* dato corrupto en localStorage: se trata como sin rol */
+  }
 
   // Si no hay sesión iniciada, redirige al login
   if (!token) {

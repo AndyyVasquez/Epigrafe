@@ -1,205 +1,250 @@
-<div class="p-10">
-  <h1 class="text-3xl font-bold text-verde-epigrafe mb-2">Panel de Administración</h1>
-  <p class="text-gray-500 mb-8">Gestión de cuentas de usuario y pedidos en tiempo real</p>
+<div class="max-w-7xl mx-auto px-4 md:px-8 py-10">
+  <app-admin-navbar titulo="Panel de Administración" descripcion="Pedidos en tiempo real, cuentas de usuario y relojes vinculados." />
 
-  <!-- SECCIÓN 1: GESTIÓN DE USUARIOS -->
-  <h2 class="text-xl font-bold text-verde-epigrafe mb-4">Cuentas de Usuario</h2>
-
-  @if (cargando()) {
-    <p class="text-gray-500">Cargando usuarios...</p>
-  } @else if (error()) {
-    <div class="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4">
-      {{ error() }}
-      <button (click)="cargarUsuarios()" class="ml-2 underline">Reintentar</button>
+  <!-- Indicadores -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Pedidos activos</p>
+      <p class="text-3xl font-serif font-bold text-texto-principal mt-1">{{ pedidosActivos().length }}</p>
     </div>
-  } @else {
-    <div class="overflow-x-auto rounded-xl border border-gray-200 mb-10">
-      <table class="min-w-full text-sm text-left">
-        <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-          <tr>
-            <th class="px-4 py-3">Usuario</th>
-            <th class="px-4 py-3">Habilitado</th>
-            <th class="px-4 py-3">Grupo</th>
-            <th class="px-4 py-3">Cambio de contraseña</th>
-            <th class="px-4 py-3">Creado</th>
-            <th class="px-4 py-3">Último inicio de sesión</th>
-            <th class="px-4 py-3">Acciones</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-100">
-          @for (usuario of usuarios(); track usuario.id) {
-            <tr class="hover:bg-crema-fondo/40">
-              <td class="px-4 py-3">
-                <div class="font-medium text-texto-principal">{{ usuario.nombre }} {{ usuario.apellidos }}</div>
-                <div class="text-gray-500 text-xs">{{ usuario.correo }}</div>
-              </td>
-              <td class="px-4 py-3">
-                @if (usuario.habilitado) {
-                  <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-medium">
-                    Habilitado
-                  </span>
-                } @else {
-                  <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-100 text-red-700 text-xs font-medium">
-                    Deshabilitado
-                  </span>
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Listos para recoger</p>
+      <p class="text-3xl font-serif font-bold text-green-700 mt-1">{{ listosParaRecoger() }}</p>
+    </div>
+    <div class="bg-verde-epigrafe text-crema-fondo rounded-2xl shadow-sm p-5">
+      <p class="text-xs font-semibold uppercase tracking-wider text-crema-fondo/70">Ventas de hoy</p>
+      <p class="text-3xl font-serif font-bold mt-1">${{ ventasHoy() | number:'1.0-0' }}</p>
+    </div>
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+      <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Cuentas habilitadas</p>
+      <p class="text-3xl font-serif font-bold text-texto-principal mt-1">{{ usuariosHabilitados() }}<span class="text-base text-gray-400 font-sans"> / {{ usuarios().length }}</span></p>
+    </div>
+  </div>
+
+  <!-- Pestañas de sección -->
+  <div class="inline-flex bg-white border border-gray-200 rounded-xl p-1 mb-6 shadow-sm">
+    @for (p of [{ id: 'pedidos', t: 'Pedidos' }, { id: 'usuarios', t: 'Usuarios' }, { id: 'relojes', t: 'Relojes' }]; track p.id) {
+      <button (click)="pestana.set($any(p.id))"
+        class="px-4 md:px-5 py-2 rounded-lg text-sm font-semibold transition-colors"
+        [ngClass]="pestana() === p.id ? 'bg-verde-epigrafe text-crema-fondo shadow' : 'text-gray-500 hover:text-verde-epigrafe'">
+        {{ p.t }}
+      </button>
+    }
+  </div>
+
+  @switch (pestana()) {
+
+    @case ('pedidos') {
+      <section class="bg-white rounded-2xl border border-gray-100 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
+          <div>
+            <h2 class="font-serif font-bold text-xl text-texto-principal">Pedidos pickup</h2>
+            <p class="text-xs text-gray-500">Se actualiza cada 10 segundos · sincronizado con el reloj</p>
+          </div>
+          <div class="flex gap-2 text-xs font-semibold">
+            <button (click)="filtroPedidos.set('activos')" class="px-3 py-1.5 rounded-full border transition-colors"
+              [ngClass]="filtroPedidos() === 'activos' ? 'bg-crema-fondo border-verde-epigrafe text-verde-epigrafe' : 'border-gray-200 text-gray-500'">Activos</button>
+            <button (click)="filtroPedidos.set('todos')" class="px-3 py-1.5 rounded-full border transition-colors"
+              [ngClass]="filtroPedidos() === 'todos' ? 'bg-crema-fondo border-verde-epigrafe text-verde-epigrafe' : 'border-gray-200 text-gray-500'">Recientes</button>
+          </div>
+        </div>
+
+        @if (cargandoPedidos()) {
+          <p class="text-gray-400 text-sm p-6">Cargando pedidos...</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm text-left">
+              <thead class="bg-crema-fondo/60 text-gray-500 uppercase text-[11px] tracking-wider">
+                <tr>
+                  <th class="px-5 py-3">Pedido</th>
+                  <th class="px-5 py-3">Cliente</th>
+                  <th class="px-5 py-3">Productos</th>
+                  <th class="px-5 py-3">Total</th>
+                  <th class="px-5 py-3">Estado</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                @for (p of pedidosVisibles(); track p.id) {
+                  <tr class="hover:bg-crema-fondo/40 align-top">
+                    <td class="px-5 py-4">
+                      <div class="font-bold text-texto-principal">#{{ p.id }}</div>
+                      <div class="text-xs text-gray-400 whitespace-nowrap">{{ hora(p.creado_en) }}</div>
+                    </td>
+                    <td class="px-5 py-4">
+                      <div class="font-medium text-texto-principal">{{ p.nombre_cliente }}</div>
+                      <div class="text-gray-500 text-xs">{{ p.correo_cliente }}</div>
+                      @if (p.telefono_cliente && p.telefono_cliente !== 'No proporcionado') {
+                        <div class="text-gray-500 text-xs">{{ p.telefono_cliente }}</div>
+                      }
+                    </td>
+                    <td class="px-5 py-4 text-gray-600 text-xs max-w-xs">{{ resumenProductos(p) }}</td>
+                    <td class="px-5 py-4">
+                      <div class="font-bold text-verde-epigrafe whitespace-nowrap">${{ p.total | number:'1.2-2' }}</div>
+                      @if (p.pago_ultimos4) {
+                        <div class="text-[11px] text-gray-400 whitespace-nowrap">Pagado · •••• {{ p.pago_ultimos4 }}</div>
+                      } @else {
+                        <div class="text-[11px] text-gray-400">Pago en mostrador</div>
+                      }
+                    </td>
+                    <td class="px-5 py-4">
+                      <select
+                        class="text-xs font-semibold rounded-full px-3 py-1.5 border-0 cursor-pointer focus:ring-2 focus:ring-verde-epigrafe disabled:opacity-50"
+                        [ngClass]="claseEstado(p.estado)"
+                        [disabled]="actualizandoPedido() === p.id"
+                        (change)="actualizarEstadoPedido(p, $event)">
+                        @for (e of estados; track e) {
+                          <option [value]="e" [selected]="e === p.estado">{{ e }}</option>
+                        }
+                      </select>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="5" class="text-center text-gray-400 py-10">
+                      {{ filtroPedidos() === 'activos' ? 'No hay pedidos activos en este momento. ☕' : 'Aún no hay pedidos.' }}
+                    </td>
+                  </tr>
                 }
-              </td>
-              <td class="px-4 py-3">
-                <span class="px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs">{{ usuario.rol || 'Sin rol' }}</span>
-              </td>
-              <td class="px-4 py-3">
-                <button
-                  (click)="toggleRequiereCambioPassword(usuario)"
-                  [disabled]="procesandoId() === usuario.id"
-                  class="text-xs underline disabled:opacity-50"
-                  [class.text-amber-600]="usuario.requiere_cambio_password"
-                  [class.text-gray-400]="!usuario.requiere_cambio_password"
-                >
-                  {{ usuario.requiere_cambio_password ? 'Sí, requiere' : 'No requiere' }}
-                </button>
-              </td>
-              <td class="px-4 py-3 text-gray-500">{{ formatearFecha(usuario.creado_en) }}</td>
-              <td class="px-4 py-3 text-gray-500">{{ formatearFecha(usuario.ultimo_login) }}</td>
-              <td class="px-4 py-3">
-                <button
-                  (click)="toggleHabilitado(usuario)"
-                  [disabled]="procesandoId() === usuario.id"
-                  class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors disabled:opacity-50"
-                  [class.bg-red-50]="usuario.habilitado"
-                  [class.text-red-600]="usuario.habilitado"
-                  [class.bg-green-50]="!usuario.habilitado"
-                  [class.text-green-600]="!usuario.habilitado"
-                >
-                  {{ procesandoId() === usuario.id ? 'Procesando...' : (usuario.habilitado ? 'Deshabilitar' : 'Habilitar') }}
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @case ('usuarios') {
+      <section class="bg-white rounded-2xl border border-gray-100 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
+          <h2 class="font-serif font-bold text-xl text-texto-principal">Cuentas de usuario</h2>
+          <input type="search" placeholder="Buscar por nombre o correo..."
+            [value]="busquedaUsuario()" (input)="busquedaUsuario.set($any($event.target).value)"
+            class="w-full sm:w-72 px-4 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </div>
+
+        @if (cargando()) {
+          <p class="text-gray-400 text-sm p-6">Cargando usuarios...</p>
+        } @else if (error()) {
+          <div class="m-5 bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm">
+            {{ error() }}
+            <button (click)="cargarUsuarios()" class="ml-2 underline font-semibold">Reintentar</button>
+          </div>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm text-left">
+              <thead class="bg-crema-fondo/60 text-gray-500 uppercase text-[11px] tracking-wider">
+                <tr>
+                  <th class="px-5 py-3">Usuario</th>
+                  <th class="px-5 py-3">Estado</th>
+                  <th class="px-5 py-3">Rol</th>
+                  <th class="px-5 py-3">Cambio de contraseña</th>
+                  <th class="px-5 py-3">Último acceso</th>
+                  <th class="px-5 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                @for (usuario of usuariosVisibles(); track usuario.id) {
+                  <tr class="hover:bg-crema-fondo/40">
+                    <td class="px-5 py-3">
+                      <div class="flex items-center gap-3">
+                        <span class="h-9 w-9 shrink-0 rounded-full bg-crema-fondo text-verde-epigrafe font-bold flex items-center justify-center uppercase">{{ usuario.nombre.charAt(0) }}</span>
+                        <div>
+                          <div class="font-medium text-texto-principal">{{ usuario.nombre }} {{ usuario.apellidos }}</div>
+                          <div class="text-gray-500 text-xs">{{ usuario.correo }}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-5 py-3">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+                        [ngClass]="usuario.habilitado ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">
+                        <span class="h-1.5 w-1.5 rounded-full" [ngClass]="usuario.habilitado ? 'bg-green-600' : 'bg-red-600'"></span>
+                        {{ usuario.habilitado ? 'Habilitado' : 'Deshabilitado' }}
+                      </span>
+                    </td>
+                    <td class="px-5 py-3">
+                      <span class="px-2.5 py-1 rounded-full bg-crema-fondo text-verde-epigrafe text-xs font-semibold">{{ usuario.rol || 'Sin rol' }}</span>
+                    </td>
+                    <td class="px-5 py-3">
+                      <button (click)="toggleRequiereCambioPassword(usuario)" [disabled]="procesandoId() === usuario.id"
+                        class="text-xs font-semibold px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50"
+                        [ngClass]="usuario.requiere_cambio_password ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-gray-200 text-gray-400 hover:border-verde-epigrafe hover:text-verde-epigrafe'">
+                        {{ usuario.requiere_cambio_password ? 'Requerido' : 'No requerido' }}
+                      </button>
+                    </td>
+                    <td class="px-5 py-3 text-gray-500 text-xs whitespace-nowrap">{{ formatearFecha(usuario.ultimo_login) }}</td>
+                    <td class="px-5 py-3 text-right">
+                      <button (click)="toggleHabilitado(usuario)" [disabled]="procesandoId() === usuario.id"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
+                        [ngClass]="usuario.habilitado ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-green-50 text-green-700 hover:bg-green-100'">
+                        {{ procesandoId() === usuario.id ? 'Procesando...' : (usuario.habilitado ? 'Deshabilitar' : 'Habilitar') }}
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="text-center text-gray-400 py-10">No hay usuarios que coincidan.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="text-xs text-gray-400 px-5 py-4 border-t border-gray-100">
+            Deshabilitar una cuenta no borra su información: el usuario deja de poder iniciar sesión,
+            pero su registro permanece y puede reactivarse en cualquier momento.
+          </p>
+        }
+      </section>
+    }
+
+    @case ('relojes') {
+      <section class="grid lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 h-fit">
+          <h2 class="font-serif font-bold text-xl text-texto-principal mb-2">Vincular un reloj</h2>
+          <p class="text-gray-500 text-sm mb-5">
+            Abre Epígrafe en el reloj, toca <strong>Vincular</strong> y escribe aquí el código de 6 dígitos.
+            El reloj solo podrá consultar y cambiar el estado de los pedidos.
+          </p>
+          <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"
+            [value]="codigoReloj()" (input)="onCodigoReloj($event)" (keyup.enter)="vincularReloj()"
+            class="w-full tracking-[0.5em] text-center text-2xl font-mono border border-gray-200 rounded-xl px-3 py-3 mb-3 focus:ring-2 focus:ring-verde-epigrafe focus:outline-none" />
+          <button (click)="vincularReloj()" [disabled]="vinculandoReloj() || codigoReloj().length !== 6"
+            class="w-full py-2.5 rounded-xl bg-verde-epigrafe text-crema-fondo text-sm font-bold disabled:opacity-50">
+            {{ vinculandoReloj() ? 'Vinculando...' : 'Vincular reloj' }}
+          </button>
+        </div>
+
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm">
+          <h2 class="font-serif font-bold text-xl text-texto-principal px-5 py-4 border-b border-gray-100">Relojes vinculados</h2>
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-sm text-left">
+              <thead class="bg-crema-fondo/60 text-gray-500 uppercase text-[11px] tracking-wider">
+                <tr>
+                  <th class="px-5 py-3">Vinculado por</th>
+                  <th class="px-5 py-3">Desde</th>
+                  <th class="px-5 py-3">Expira</th>
+                  <th class="px-5 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                @for (r of relojes(); track r.jti) {
+                  <tr>
+                    <td class="px-5 py-3">
+                      <div class="font-medium text-texto-principal">{{ r.nombre }}</div>
+                      <div class="text-gray-500 text-xs">{{ r.correo }}</div>
+                    </td>
+                    <td class="px-5 py-3 text-gray-500 text-xs">{{ formatearFecha(r.creada_en) }}</td>
+                    <td class="px-5 py-3 text-gray-500 text-xs">{{ formatearFecha(r.expira_en) }}</td>
+                    <td class="px-5 py-3 text-right">
+                      <button (click)="desvincularReloj(r)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-50 text-red-600 hover:bg-red-100">
+                        Desvincular
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="text-center text-gray-400 py-10">No hay relojes vinculados.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    }
   }
-
-  <!-- SECCIÓN 2: GESTIÓN DE PEDIDOS PICKUP (Sincronizado con Reloj Wear OS) -->
-  <h2 class="text-xl font-bold text-verde-epigrafe mb-4 mt-8">📦 Pedidos Activos (Pickup)</h2>
-
-  <div class="overflow-x-auto rounded-xl border border-gray-200">
-    <table class="min-w-full text-sm text-left">
-      <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-        <tr>
-          <th class="px-4 py-3"># ID</th>
-          <th class="px-4 py-3">Cliente</th>
-          <th class="px-4 py-3">Teléfono</th>
-          <th class="px-4 py-3">Total</th>
-          <th class="px-4 py-3">Estado Actual</th>
-          <th class="px-4 py-3">Cambiar Estado</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-gray-100">
-        @for (p of pedidos(); track p.id) {
-          <tr class="hover:bg-crema-fondo/40">
-            <td class="px-4 py-3 font-bold">#{{ p.id }}</td>
-            <td class="px-4 py-3">
-              <div class="font-medium text-texto-principal">{{ p.nombre_cliente }}</div>
-              <div class="text-gray-500 text-xs">{{ p.correo_cliente }}</div>
-            </td>
-            <td class="px-4 py-3 text-gray-500">{{ p.telefono_cliente || 'N/A' }}</td>
-            <td class="px-4 py-3 font-bold text-green-700">${{ p.total }}</td>
-            <td class="px-4 py-3">
-              <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">
-                {{ p.estado }}
-              </span>
-            </td>
-            <td class="px-4 py-3">
-              <select
-                class="form-select text-xs border border-gray-300 rounded-md p-1.5 bg-white"
-                (change)="actualizarEstadoPedido(p.id, $event)">
-                <option value="" disabled selected>Seleccionar...</option>
-                <option value="Preparando en mostrador">Preparando en mostrador</option>
-                <option value="¡Pedido listo para recoger!">¡Pedido listo para recoger!</option>
-                <option value="Entregado">Entregado</option>
-              </select>
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="6" class="text-center text-gray-400 py-6">
-              No hay pedidos activos en este momento.
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-
-  <!-- SECCIÓN 3: RELOJES WEAR OS VINCULADOS (V2) -->
-  <h2 class="text-xl font-bold text-verde-epigrafe mb-2 mt-10">⌚ Relojes vinculados</h2>
-  <p class="text-gray-500 text-sm mb-4">
-    Abre Epígrafe en el reloj, toca <strong>Vincular</strong> y escribe aquí el código de 6 dígitos que aparece.
-    El reloj solo podrá consultar y cambiar el estado de los pedidos.
-  </p>
-
-  <div class="flex flex-wrap gap-2 items-center mb-4">
-    <input
-      type="text"
-      inputmode="numeric"
-      autocomplete="one-time-code"
-      maxlength="6"
-      placeholder="000000"
-      [value]="codigoReloj()"
-      (input)="onCodigoReloj($event)"
-      (keyup.enter)="vincularReloj()"
-      class="w-36 tracking-[0.4em] text-center text-lg font-mono border border-gray-300 rounded-md px-3 py-2"
-    />
-    <button
-      (click)="vincularReloj()"
-      [disabled]="vinculandoReloj() || codigoReloj().length !== 6"
-      class="px-4 py-2 rounded-md bg-verde-epigrafe text-white text-sm font-medium disabled:opacity-50"
-    >
-      {{ vinculandoReloj() ? 'Vinculando...' : 'Vincular reloj' }}
-    </button>
-  </div>
-
-  <div class="overflow-x-auto rounded-xl border border-gray-200">
-    <table class="min-w-full text-sm text-left">
-      <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-        <tr>
-          <th class="px-4 py-3">Vinculado por</th>
-          <th class="px-4 py-3">Desde</th>
-          <th class="px-4 py-3">Expira</th>
-          <th class="px-4 py-3">Acciones</th>
-        </tr>
-      </thead>
-      <tbody class="divide-y divide-gray-100">
-        @for (r of relojes(); track r.jti) {
-          <tr>
-            <td class="px-4 py-3">
-              <div class="font-medium text-texto-principal">{{ r.nombre }}</div>
-              <div class="text-gray-500 text-xs">{{ r.correo }}</div>
-            </td>
-            <td class="px-4 py-3 text-gray-500">{{ formatearFecha(r.creada_en) }}</td>
-            <td class="px-4 py-3 text-gray-500">{{ formatearFecha(r.expira_en) }}</td>
-            <td class="px-4 py-3">
-              <button
-                (click)="desvincularReloj(r)"
-                class="px-3 py-1.5 rounded-md text-xs font-medium bg-red-50 text-red-600"
-              >
-                Desvincular
-              </button>
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="4" class="text-center text-gray-400 py-6">No hay relojes vinculados.</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-
-  <p class="text-xs text-gray-400 mt-4">
-    Deshabilitar una cuenta no borra su información: el usuario deja de poder
-    iniciar sesión, pero su registro permanece en el sistema y puede
-    reactivarse en cualquier momento.
-  </p>
 </div>

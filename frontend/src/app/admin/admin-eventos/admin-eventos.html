@@ -1,0 +1,217 @@
+<div class="max-w-7xl mx-auto px-4 md:px-8 py-10">
+  <app-admin-navbar titulo="Eventos culturales" descripcion="Programa los eventos, el club de lectura y consulta quién se inscribió." />
+
+  <!-- Indicadores + acción principal -->
+  <div class="flex flex-col lg:flex-row lg:items-end gap-4 mb-8">
+    <div class="grid grid-cols-3 gap-4 flex-1">
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Próximos</p>
+        <p class="text-3xl font-serif font-bold text-texto-principal mt-1">{{ totalProximos() }}</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Inscritos</p>
+        <p class="text-3xl font-serif font-bold text-verde-epigrafe mt-1">{{ totalInscritos() }}</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500">Borradores</p>
+        <p class="text-3xl font-serif font-bold text-gray-400 mt-1">{{ borradores() }}</p>
+      </div>
+    </div>
+    <button (click)="nuevo()" class="bg-verde-epigrafe text-crema-fondo px-6 py-3 rounded-xl font-bold text-sm shadow hover:bg-opacity-90 transition-colors whitespace-nowrap">
+      + Nuevo evento
+    </button>
+  </div>
+
+  <!-- Formulario -->
+  @if (formAbierto()) {
+    <section class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 mb-8">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="font-serif font-bold text-xl text-texto-principal">{{ editandoId() ? 'Editar evento' : 'Nuevo evento' }}</h2>
+        <button (click)="cerrarFormulario()" class="text-sm text-gray-400 hover:text-gray-600">Cerrar ✕</button>
+      </div>
+
+      <form (ngSubmit)="guardar()" class="grid grid-cols-1 md:grid-cols-6 gap-4">
+        <label class="md:col-span-4">
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Título *</span>
+          <input name="titulo" [(ngModel)]="form.titulo" maxlength="150" required class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+        <label class="md:col-span-2">
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Tipo *</span>
+          <select name="tipo" [(ngModel)]="form.tipo" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+            @for (t of tipos; track t.valor) { <option [value]="t.valor">{{ t.etiqueta }}</option> }
+          </select>
+        </label>
+
+        <label class="md:col-span-2">
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Fecha *</span>
+          <input type="date" name="fecha" [(ngModel)]="form.fecha" required class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+        <label>
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Inicio *</span>
+          <input type="time" name="hora_inicio" [(ngModel)]="form.hora_inicio" required class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+        <label>
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Fin</span>
+          <input type="time" name="hora_fin" [(ngModel)]="form.hora_fin" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+        <label>
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Cupo</span>
+          <input type="number" min="1" name="cupo" [(ngModel)]="form.cupo" placeholder="Sin límite" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+        <label>
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Precio ($)</span>
+          <input type="number" min="0" name="precio" [(ngModel)]="form.precio" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+
+        <label class="md:col-span-2">
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Lugar</span>
+          <input name="lugar" [(ngModel)]="form.lugar" maxlength="150" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+        <label class="md:col-span-2">
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Libro (opcional)</span>
+          <input name="libro" [(ngModel)]="form.libro" maxlength="150" placeholder="Para el club de lectura" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+        <label class="md:col-span-2">
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Autor del libro</span>
+          <input name="autor_libro" [(ngModel)]="form.autor_libro" maxlength="150" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+        </label>
+
+        <label class="md:col-span-4">
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Descripción</span>
+          <textarea name="descripcion" [(ngModel)]="form.descripcion" rows="3" maxlength="2000" class="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-verde-epigrafe focus:outline-none"></textarea>
+        </label>
+        <div class="md:col-span-2">
+          <span class="block text-xs font-semibold text-gray-600 mb-1">Imagen (máx. 3 MB)</span>
+          <div class="flex items-center gap-3">
+            @if (form.imagen) {
+              <img [src]="form.imagen" alt="Vista previa" class="h-16 w-16 rounded-xl object-cover border border-gray-100">
+            }
+            <div class="flex-1 space-y-2">
+              <input type="file" accept="image/*" (change)="onImagen($event)" class="block w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-verde-epigrafe file:text-crema-fondo cursor-pointer">
+              @if (form.imagen) {
+                <button type="button" (click)="form.imagen = ''" class="text-xs text-red-500 font-medium">Quitar imagen</button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="md:col-span-6 flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-gray-100">
+          <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+            <input type="checkbox" name="publicado" [(ngModel)]="form.publicado" class="h-4 w-4 accent-verde-epigrafe">
+            Publicado en el sitio
+          </label>
+          <div class="flex gap-3">
+            <button type="button" (click)="cerrarFormulario()" class="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50">Cancelar</button>
+            <button type="submit" [disabled]="guardando()" class="px-6 py-2.5 rounded-xl bg-verde-epigrafe text-crema-fondo text-sm font-bold shadow disabled:opacity-50">
+              {{ guardando() ? 'Guardando...' : (editandoId() ? 'Guardar cambios' : 'Crear evento') }}
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+  }
+
+  <!-- Listado -->
+  <section class="bg-white rounded-2xl border border-gray-100 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
+      <h2 class="font-serif font-bold text-xl text-texto-principal">Programación</h2>
+      <div class="flex gap-2 text-xs font-semibold">
+        @for (f of [{ id: 'proximos', t: 'Próximos' }, { id: 'pasados', t: 'Pasados' }, { id: 'todos', t: 'Todos' }]; track f.id) {
+          <button (click)="filtro.set($any(f.id))" class="px-3 py-1.5 rounded-full border transition-colors"
+            [ngClass]="filtro() === f.id ? 'bg-crema-fondo border-verde-epigrafe text-verde-epigrafe' : 'border-gray-200 text-gray-500'">{{ f.t }}</button>
+        }
+      </div>
+    </div>
+
+    @if (cargando()) {
+      <p class="text-gray-400 text-sm p-6">Cargando eventos...</p>
+    } @else {
+      <ul class="divide-y divide-gray-100">
+        @for (e of eventosVisibles(); track e.id) {
+          <li class="flex flex-col md:flex-row md:items-center gap-4 px-5 py-4 hover:bg-crema-fondo/40" [class.opacity-60]="!e.publicado">
+            <div class="flex items-center gap-4 flex-1 min-w-0">
+              @if (e.imagen) {
+                <img [src]="e.imagen" [alt]="e.titulo" class="h-14 w-14 rounded-xl object-cover shrink-0 border border-gray-100">
+              } @else {
+                <div class="h-14 w-14 rounded-xl bg-crema-fondo text-verde-epigrafe flex items-center justify-center font-serif font-bold text-lg shrink-0">{{ e.fecha.slice(8) }}</div>
+              }
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-0.5">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-verde-epigrafe bg-crema-fondo px-2 py-0.5 rounded-full">{{ etiquetaTipo(e.tipo) }}</span>
+                  @if (!e.publicado) {
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">Borrador</span>
+                  }
+                </div>
+                <p class="font-semibold text-texto-principal truncate">{{ e.titulo }}</p>
+                <p class="text-xs text-gray-500 capitalize">{{ fechaLarga(e) }} · {{ e.hora_inicio }}{{ e.hora_fin ? '–' + e.hora_fin : '' }} h</p>
+              </div>
+            </div>
+
+            <button (click)="abrirInscritos(e)" class="md:w-40 text-left group">
+              <p class="text-xs text-gray-500 group-hover:text-verde-epigrafe">
+                <span class="font-bold text-texto-principal">{{ e.inscritos }}</span>{{ e.cupo ? ' / ' + e.cupo : '' }} inscritos
+              </p>
+              @if (e.cupo) {
+                <div class="h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden">
+                  <div class="h-full bg-verde-epigrafe rounded-full" [style.width.%]="ocupacion(e)"></div>
+                </div>
+              }
+            </button>
+
+            <div class="flex gap-2 shrink-0">
+              <button (click)="editar(e)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-crema-fondo text-verde-epigrafe hover:bg-amber-50">Editar</button>
+              <button (click)="duplicar(e)" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-200 text-gray-600 hover:bg-gray-50">Duplicar</button>
+              <button (click)="alternarPublicado(e)" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-gray-200 text-gray-600 hover:bg-gray-50">
+                {{ e.publicado ? 'Ocultar' : 'Publicar' }}
+              </button>
+              @if (esAdmin) {
+                <button (click)="eliminar(e)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-50 text-red-600 hover:bg-red-100">Eliminar</button>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="text-center text-gray-400 py-12">No hay eventos en esta vista.</li>
+        }
+      </ul>
+    }
+  </section>
+</div>
+
+<!-- Panel de inscritos -->
+@if (verInscritosDe(); as ev) {
+  <div class="fixed inset-0 z-[60] bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-6" (click)="verInscritosDe.set(null)">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[85vh] flex flex-col" (click)="$event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-gray-100 flex items-start justify-between gap-4">
+        <div>
+          <h3 class="font-serif font-bold text-lg text-texto-principal">{{ ev.titulo }}</h3>
+          <p class="text-xs text-gray-500 capitalize">{{ fechaLarga(ev) }} · {{ inscripciones().length }} inscritos</p>
+        </div>
+        <button (click)="verInscritosDe.set(null)" class="text-gray-400 hover:text-gray-600 text-lg leading-none">✕</button>
+      </div>
+      <div class="overflow-y-auto flex-1">
+        @if (cargandoInscritos()) {
+          <p class="text-gray-400 text-sm p-6">Cargando...</p>
+        } @else {
+          <ul class="divide-y divide-gray-100">
+            @for (i of inscripciones(); track i.id; let n = $index) {
+              <li class="px-6 py-3 flex items-center gap-3 text-sm">
+                <span class="text-xs text-gray-400 w-5">{{ n + 1 }}</span>
+                <div class="flex-1 min-w-0">
+                  <p class="font-medium text-texto-principal truncate">{{ i.nombre }}</p>
+                  <p class="text-xs text-gray-500 truncate">{{ i.correo }}</p>
+                </div>
+              </li>
+            } @empty {
+              <li class="text-center text-gray-400 py-10 text-sm">Aún no hay personas inscritas.</li>
+            }
+          </ul>
+        }
+      </div>
+      @if (inscripciones().length > 0) {
+        <div class="px-6 py-4 border-t border-gray-100">
+          <button (click)="exportarInscritos()" class="w-full py-2.5 rounded-xl bg-verde-epigrafe text-crema-fondo text-sm font-bold">Descargar lista (CSV)</button>
+        </div>
+      }
+    </div>
+  </div>
+}

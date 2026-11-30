@@ -1,8 +1,12 @@
-import { Component } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { RouterModule } from '@angular/router';
 import { AuthService } from '../../auth.service';
 
+/**
+ * Encabezado común de las páginas de administración: título, descripción
+ * y pestañas para moverse entre Resumen, Eventos y Catálogo.
+ */
 @Component({
   selector: 'app-admin-navbar',
   standalone: true,
@@ -10,11 +14,8 @@ import { AuthService } from '../../auth.service';
   templateUrl: './admin-navbar.html'
 })
 export class AdminNavbarComponent {
-  constructor(private authService: AuthService, private router: Router) {}
+  @Input() titulo = 'Administración';
+  @Input() descripcion = '';
 
-  async cerrarSesion() {
-    await this.authService.cerrarSesion(); // V6: revoca el token en el servidor
-    // Forzar recarga o redirección al login
-    this.router.navigate(['/login']);
-  }
+  constructor(public authService: AuthService) {}
 }
