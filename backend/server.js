@@ -449,6 +449,54 @@ app.put('/api/usuarios/cambiar-password', limiteCambioPassword, verificarTokenyR
     }
 });
 
+// ── Mensajes del formulario "Escríbenos" (solo Administrador) ──────────────
+// Lista los mensajes más recientes. ?estado=no_leidos para ver solo los pendientes.
+app.get('/api/admin/mensajes', verificarTokenyRol(['Administrador']), async (req, res) => {
+    try {
+        const soloNoLeidos = req.query.estado === 'no_leidos';
+        const { rows } = await pool.query(
+            `SELECT id, nombre, correo, asunto, mensaje, leido, creado_en
+             FROM mensajes_contacto
+             ${soloNoLeidos ? 'WHERE leido = FALSE' : ''}
+             ORDER BY creado_en DESC, id DESC
+             LIMIT 200`
+        );
+        res.json(rows);
+    } catch (err) {
+        console.error('Error al listar mensajes:', err);
+        res.status(500).json({ error: 'No se pudieron obtener los mensajes.' });
+    }
+});
+
+// Marca un mensaje como leído / no leído.
+app.patch('/api/admin/mensajes/:id', verificarTokenyRol(['Administrador']), async (req, res) => {
+    const id = Number(req.params.id);
+    const { leido } = req.body || {};
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Identificador inválido.' });
+    if (typeof leido !== 'boolean') return res.status(400).json({ error: 'El campo "leido" debe ser true o false.' });
+    try {
+        const r = await pool.query('UPDATE mensajes_contacto SET leido = $1 WHERE id = $2 RETURNING id', [leido, id]);
+        if (r.rows.length === 0) return res.status(404).json({ error: 'Mensaje no encontrado.' });
+        res.json({ mensaje: leido ? 'Mensaje marcado como leído.' : 'Mensaje marcado como no leído.' });
+    } catch (err) {
+        console.error('Error al actualizar mensaje:', err);
+        res.status(500).json({ error: 'No se pudo actualizar el mensaje.' });
+    }
+});
+
+app.delete('/api/admin/mensajes/:id', verificarTokenyRol(['Administrador']), async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Identificador inválido.' });
+    try {
+        const r = await pool.query('DELETE FROM mensajes_contacto WHERE id = $1', [id]);
+        if (r.rowCount === 0) return res.status(404).json({ error: 'Mensaje no encontrado.' });
+        res.json({ mensaje: 'Mensaje eliminado.' });
+    } catch (err) {
+        console.error('Error al eliminar mensaje:', err);
+        res.status(500).json({ error: 'No se pudo eliminar el mensaje.' });
+    }
+});
+
 // Marca/desmarca que un usuario deba cambiar su contraseña en el próximo inicio de sesión.
 // (El panel de administración ya la llamaba, pero la ruta no existía.)
 app.patch('/api/admin/usuarios/:id/requiere-cambio-password', verificarTokenyRol(['Administrador']), async (req, res) => {
@@ -768,9 +816,11 @@ app.get('/api/reloj/perfil', verificarTokenyRol(['Reloj']), async (req, res) => 
 });
 
 // Relojes vinculados y activos. El Administrador ve todos; cualquier otra cuenta, solo los suyos.
+// ?mios=1 -> solo los de la propia cuenta, también para el Administrador (lo usa "Mi perfil").
 app.get('/api/reloj/dispositivos', verificarTokenyRol(ROLES_WEB), async (req, res) => {
     try {
-        const esAdmin = req.usuario.rol === 'Administrador';
+        const soloMios = req.query.mios === '1' || req.query.mios === 'true';
+        const esAdmin = req.usuario.rol === 'Administrador' && !soloMios;
         const resultado = await pool.query(
             `SELECT s.jti, s.descripcion, s.creada_en, s.expira_en, u.nombre, u.correo
              FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id

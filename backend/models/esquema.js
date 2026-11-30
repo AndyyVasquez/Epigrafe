@@ -75,6 +75,15 @@ CREATE TABLE IF NOT EXISTS eventos (
 );
 CREATE INDEX IF NOT EXISTS idx_eventos_fecha ON eventos (fecha);
 
+-- Mensajes del formulario "Escríbenos": se agrega el estado de lectura para el panel
+-- de administración (solo si la tabla ya existe; se creó antes que este esquema).
+DO $$
+BEGIN
+    IF to_regclass('public.mensajes_contacto') IS NOT NULL THEN
+        ALTER TABLE mensajes_contacto ADD COLUMN IF NOT EXISTS leido BOOLEAN NOT NULL DEFAULT FALSE;
+    END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS inscripciones_eventos (
     id          SERIAL PRIMARY KEY,
     evento_id   INTEGER      NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
