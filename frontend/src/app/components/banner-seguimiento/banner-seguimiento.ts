@@ -43,19 +43,13 @@ export class BannerSeguimientoComponent implements OnInit, OnDestroy {
       this.pedidoActivo.set(null);
       return;
     }
-    this.http.get<any[]>('https://epigrafe.onrender.com/api/pedidos').subscribe({
+    this.http.get<any[]>('https://epigrafe.onrender.com/api/pedidos', { params: { mios: '1' } }).subscribe({
       next: (pedidos) => {
-        if (pedidos && pedidos.length > 0) {
-          // Tomamos el último pedido registrado y filtramos si no está entregado
-          const ultimo = pedidos[0];
-          if (!['Entregado', 'Cancelado'].includes(ultimo.estado)) {
-            this.pedidoActivo.set(ultimo);
-          } else {
-            this.pedidoActivo.set(null);
-          }
-        }
+        // Solo pedidos de ESTA cuenta (?mios=1). Se muestra el más reciente que siga activo.
+        const activo = (pedidos || []).find((p) => !['Entregado', 'Cancelado'].includes(p.estado));
+        this.pedidoActivo.set(activo ?? null);
       },
-      error: () => {}
+      error: () => this.pedidoActivo.set(null)
     });
   }
 }

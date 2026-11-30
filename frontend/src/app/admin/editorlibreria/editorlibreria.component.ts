@@ -160,8 +160,12 @@ export class EditorLibreria implements OnInit {
     this.nuevo = this.productoVacio(this.categoriaActiva);
   }
 
-  eliminarProducto(item: any) {
-    if (!confirm(`¿Eliminar "${item.titulo || item.nombre}" del catálogo? Esta acción no se puede deshacer.`)) return;
+  async eliminarProducto(item: any) {
+    const ok = await this.toast.confirmar(
+      `¿Eliminar "${item.titulo || item.nombre}" del catálogo? Esta acción no se puede deshacer.`,
+      { textoConfirmar: 'Eliminar' }
+    );
+    if (!ok) return;
     this.http.delete(`${this.apiUrl}/${item.id}`).subscribe({
       next: () => {
         this.toast.info('Producto eliminado.');

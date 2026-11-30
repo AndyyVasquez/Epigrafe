@@ -145,7 +145,7 @@ export class SeguimientoPedidoComponent implements OnInit, OnDestroy {
       this.cargando.set(false);
       return;
     }
-    this.http.get<any[]>(`${API_BASE}/pedidos`).subscribe({
+    this.http.get<any[]>(`${API_BASE}/pedidos`, { params: { mios: '1' } }).subscribe({
       next: (pedidos) => {
         this.pedidos.set(pedidos || []);
         this.cargando.set(false);

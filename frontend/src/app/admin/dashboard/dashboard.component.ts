@@ -159,9 +159,13 @@ export class Dashboard implements OnInit, OnDestroy {
     const select = event.target as HTMLSelectElement;
     const nuevoEstado = select.value;
     if (nuevoEstado === pedido.estado) return;
-    if (nuevoEstado === 'Cancelado' && !confirm(`¿Cancelar el pedido #${pedido.id}?`)) {
+    if (nuevoEstado === 'Cancelado') {
+      // Mientras se decide, el menú vuelve a mostrar el estado real.
       select.value = pedido.estado;
-      return;
+      const ok = await this.toast.confirmar(`¿Cancelar el pedido #${pedido.id} de ${pedido.nombre_cliente}?`, {
+        textoConfirmar: 'Sí, cancelar pedido',
+      });
+      if (!ok) return;
     }
     this.actualizandoPedido.set(pedido.id);
     try {
@@ -178,7 +182,12 @@ export class Dashboard implements OnInit, OnDestroy {
 
   async toggleHabilitado(usuario: UsuarioAdmin) {
     const nuevoEstado = !usuario.habilitado;
-    if (!nuevoEstado && !confirm(`¿Deshabilitar la cuenta de ${usuario.nombre}? Se cerrarán sus sesiones abiertas.`)) return;
+    if (
+      !nuevoEstado &&
+      !(await this.toast.confirmar(`¿Deshabilitar la cuenta de ${usuario.nombre}? Se cerrarán sus sesiones abiertas.`, {
+        textoConfirmar: 'Deshabilitar',
+      }))
+    ) return;
     this.procesandoId.set(usuario.id);
     try {
       await firstValueFrom(this.http.patch(`${API_BASE}/admin/usuarios/${usuario.id}/estado`, { habilitado: nuevoEstado }));
@@ -243,7 +252,7 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   async desvincularReloj(reloj: RelojVinculado) {
-    if (!confirm('¿Desvincular este reloj? Dejará de mostrar pedidos.')) return;
+    if (!(await this.toast.confirmar('¿Desvincular este reloj? Dejará de mostrar pedidos.', { textoConfirmar: 'Desvincular' }))) return;
     try {
       await firstValueFrom(this.http.delete(`${API_BASE}/reloj/dispositivos/${reloj.jti}`));
       this.relojes.update((lista) => lista.filter((r) => r.jti !== reloj.jti));

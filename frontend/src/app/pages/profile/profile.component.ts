@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -15,7 +15,7 @@ export class Profile {
   passwordActual = '';
   nuevoPassword = '';
 
-  constructor(private http: HttpClient, private toast: ToastService) {}
+  constructor(private http: HttpClient, private toast: ToastService, private cdr: ChangeDetectorRef) {}
 
   cambiarPassword() {
     const usuarioStr = localStorage.getItem('usuario');
@@ -34,6 +34,7 @@ export class Profile {
         this.toast.info('¡Contraseña actualizada correctamente!');
         this.passwordActual = '';
         this.nuevoPassword = '';
+        this.cdr.markForCheck(); // sin zone.js: refresca los campos ya vaciados
       },
       error: (err) => {
         this.toast.info(err?.error?.error || 'No se pudo actualizar la contraseña.');

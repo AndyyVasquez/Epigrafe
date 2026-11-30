@@ -171,9 +171,12 @@ export class AdminEventosComponent implements OnInit {
     });
   }
 
-  eliminar(e: Evento) {
+  async eliminar(e: Evento) {
     const aviso = e.inscritos > 0 ? ` Tiene ${e.inscritos} persona(s) inscrita(s).` : '';
-    if (!confirm(`¿Eliminar "${e.titulo}"?${aviso} Esta acción no se puede deshacer.`)) return;
+    const ok = await this.toast.confirmar(`¿Eliminar "${e.titulo}"?${aviso} Esta acción no se puede deshacer.`, {
+      textoConfirmar: 'Eliminar',
+    });
+    if (!ok) return;
     this.srv.eliminar(e.id).subscribe({
       next: () => {
         this.eventos.update((l) => l.filter((x) => x.id !== e.id));

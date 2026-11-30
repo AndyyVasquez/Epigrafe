@@ -91,10 +91,14 @@
                         class="text-xs font-semibold rounded-full px-3 py-1.5 border-0 cursor-pointer focus:ring-2 focus:ring-verde-epigrafe disabled:opacity-50"
                         [ngClass]="claseEstado(p.estado)"
                         [disabled]="actualizandoPedido() === p.id"
+                        [value]="p.estado"
                         (change)="actualizarEstadoPedido(p, $event)">
-                        @for (e of estados; track e) {
-                          <option [value]="e" [selected]="e === p.estado">{{ e }}</option>
-                        }
+                        <!-- Opciones fijas (no @for): así [value] del select siempre encuentra la opción
+                             y el menú muestra el estado real, también tras cada actualización. -->
+                        <option value="Preparando en mostrador">Preparando en mostrador</option>
+                        <option value="¡Pedido listo para recoger!">¡Pedido listo para recoger!</option>
+                        <option value="Entregado">Entregado</option>
+                        <option value="Cancelado">Cancelado</option>
                       </select>
                     </td>
                   </tr>
