@@ -21,6 +21,8 @@ import { RouterLink } from '@angular/router';
 })
 export class Footer {
   mostrarModal = false;
+  /** El iframe de Google Maps solo se crea al tocar "Ver mapa" (rendimiento). */
+  mapaCargado = false;
   abrirModalPrivacidad() {
     this.mostrarModal = true;
   }

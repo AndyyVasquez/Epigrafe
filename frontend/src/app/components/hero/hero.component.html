@@ -1,6 +1,10 @@
 
-<section class="relative w-full h-[600px] bg-cover bg-center flex items-center justify-center text-center"
-         style="background-image: url('img/Hero2.png');">
+<section class="relative w-full h-[600px] overflow-hidden flex items-center justify-center text-center">
+  <!-- Imagen principal (LCP): <img> con srcset para que el teléfono baje la versión de 960 px,
+       y prioridad alta porque es lo primero que se ve. Es decorativa: alt vacío. -->
+  <img src="img/Hero2.jpg" srcset="img/Hero2-movil.jpg 960w, img/Hero2.jpg 1920w" sizes="100vw"
+       alt="" fetchpriority="high" decoding="async" width="1920" height="963"
+       class="absolute inset-0 w-full h-full object-cover">
 
   <div class="absolute inset-0 bg-black bg-opacity-40"></div>
 

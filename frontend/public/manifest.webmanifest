@@ -1,0 +1,22 @@
+{
+  "name": "Epígrafe · Literatura y Café",
+  "short_name": "Epígrafe",
+  "description": "Pide café y libros para recoger en mostrador y sigue tu pedido en tiempo real.",
+  "lang": "es-MX",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8F6F0",
+  "theme_color": "#3B4D36",
+  "categories": ["food", "shopping", "books"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Seguir mi pedido", "url": "/mi-pedido", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Menú de bebidas", "url": "/menu/bebidas", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

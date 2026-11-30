@@ -16,8 +16,10 @@
 
       <div class="flex justify-center gap-2 mt-6">
         @for (libro of libros; track $index) {
-          <button (click)="seleccionarLibro($index)" class="w-3 h-3 rounded-full transition-colors" [attr.aria-label]="'Ver ' + libro.titulo"
-                  [class.bg-verde-epigrafe]="indiceActual() === $index" [class.bg-gray-300]="indiceActual() !== $index">
+          <button type="button" (click)="seleccionarLibro($index)" class="w-6 h-6 flex items-center justify-center rounded-full"
+                  [attr.aria-label]="'Ver ' + libro.titulo" [attr.aria-current]="indiceActual() === $index ? 'true' : null">
+            <span class="w-3 h-3 rounded-full transition-colors"
+                  [class.bg-verde-epigrafe]="indiceActual() === $index" [class.bg-gray-400]="indiceActual() !== $index"></span>
           </button>
         }
       </div>

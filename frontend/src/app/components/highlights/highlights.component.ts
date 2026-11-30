@@ -60,10 +60,10 @@ export class Highlights implements OnInit, OnDestroy {
     const mes = s ? fechaLocal(s.fecha).getMonth() : new Date().getMonth();
     switch (mes) {
       case 11: return { etiqueta: '🎄 Edición navideña', tarjeta: 'bg-verde-epigrafe text-crema-fondo border-verde-epigrafe', insignia: 'bg-crema-fondo text-verde-epigrafe' };
-      case 10: return { etiqueta: '🕯️ Mes de Día de Muertos', tarjeta: 'bg-orange-50 border-orange-200', insignia: 'bg-orange-600 text-white' };
+      case 10: return { etiqueta: '🕯️ Mes de Día de Muertos', tarjeta: 'bg-orange-50 border-orange-200', insignia: 'bg-orange-700 text-white' };
       case 0: case 1: return { etiqueta: '📚 Nuevos propósitos lectores', tarjeta: 'bg-white border-gray-100', insignia: 'bg-verde-epigrafe text-crema-fondo' };
-      case 2: case 3: case 4: return { etiqueta: '🌸 Edición de primavera', tarjeta: 'bg-rose-50 border-rose-100', insignia: 'bg-rose-500 text-white' };
-      case 5: case 6: case 7: return { etiqueta: '☀️ Edición de verano', tarjeta: 'bg-amber-50 border-amber-200', insignia: 'bg-amber-600 text-white' };
+      case 2: case 3: case 4: return { etiqueta: '🌸 Edición de primavera', tarjeta: 'bg-rose-50 border-rose-100', insignia: 'bg-rose-700 text-white' };
+      case 5: case 6: case 7: return { etiqueta: '☀️ Edición de verano', tarjeta: 'bg-amber-50 border-amber-200', insignia: 'bg-amber-700 text-white' };
       default: return { etiqueta: '🍂 Edición de otoño', tarjeta: 'bg-amber-50/70 border-amber-100', insignia: 'bg-verde-epigrafe text-crema-fondo' };
     }
   });

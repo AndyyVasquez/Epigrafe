@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../auth.service';
 import { ToastService } from '../../services/toast.service';
+import { destinoSeguro } from '../../utils/redireccion';
 
 @Component({
   selector: 'app-login',
@@ -33,12 +34,9 @@ export class IniciarSesion {
    * ni URLs absolutas, para no convertir el login en una redirección abierta.
    */
   private destinoSeguro(): string | null {
-    const destino = this.route.snapshot.queryParamMap.get('returnUrl');
-    if (!destino || !destino.startsWith('/') || destino.startsWith('//') || destino.includes('\\')) {
-      return null;
-    }
-    return destino;
+    return destinoSeguro(this.route.snapshot.queryParamMap.get('returnUrl'));
   }
+
 
   iniciarSesion() {
     const credenciales = { correo: this.correo, password: this.password };

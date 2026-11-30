@@ -4,7 +4,7 @@
     <div class="flex flex-col space-y-2">
       <div class="flex items-start space-x-2">
         <ng-icon name="lucideMapPin" class="text-xl flex-shrink-0 mt-1"></ng-icon>
-        <a href="https://www.google.com/maps/search/?api=1&query=20.634700080917852,-100.48617362445165">
+        <a href="https://www.google.com/maps/search/?api=1&query=20.634700080917852,-100.48617362445165" target="_blank" rel="noopener noreferrer" class="hover:text-gray-300">
         <p class="leading-relaxed">Av. Puente de la Reina<br>2062, Puerta Navarra, Qro</p>
       </a>
       </div>
@@ -16,14 +16,25 @@
 
     <div class="w-60 -m-5">
       <div class="h-30 overflow-hidden rounded-md shadow-sm border border-white border-opacity-20">
-        <iframe
-          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3733.8566249628984!2d-100.48617362445165!3d20.634700080917852!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x85d350fe37c59c8d%3A0xd96222a7644fa6eb!2sFraccionamiento%20Puerta%20Navarra!5e0!3m2!1ses!2smx!4v1782414608680!5m2!1ses!2smx"
-          class="w-full h-full"
-          style="border:0;"
-          allowfullscreen=""
-          loading="lazy"
-          referrerpolicy="strict-origin-when-cross-origin"
-        ></iframe>
+        <!-- El mapa de Google pesa ~1 MB y bloqueaba la página varios segundos en el teléfono:
+             solo se carga cuando la persona lo pide. -->
+        @if (mapaCargado) {
+          <iframe
+            title="Mapa de Epígrafe en Puerta Navarra, Querétaro"
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3733.8566249628984!2d-100.48617362445165!3d20.634700080917852!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x85d350fe37c59c8d%3A0xd96222a7644fa6eb!2sFraccionamiento%20Puerta%20Navarra!5e0!3m2!1ses!2smx!4v1782414608680!5m2!1ses!2smx"
+            class="w-full h-full"
+            style="border:0;"
+            allowfullscreen=""
+            loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin"
+          ></iframe>
+        } @else {
+          <button type="button" (click)="mapaCargado = true"
+                  class="w-full h-full min-h-[7.5rem] flex flex-col items-center justify-center gap-1 bg-white/10 hover:bg-white/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+            <ng-icon name="lucideMapPin" class="text-2xl" aria-hidden="true"></ng-icon>
+            <span class="text-sm font-semibold">Ver mapa</span>
+          </button>
+        }
       </div>
       <a href="https://www.google.com/maps/search/?api=1&query=20.634700080917852,-100.48617362445165"
          target="_blank"
@@ -46,24 +57,24 @@
 
     <div class="grid grid-cols-2 gap-x-4 gap-y-2 pt-2">
       <div class="flex flex-col space-y-2">
-        <a href="#" class="hover:text-gray-300 transition-colors">Inicio</a>
-        <a href="/menu/bebidas" class="hover:text-gray-300 transition-colors">Menú</a>
-        <a href="/libreria/novedades" class="hover:text-gray-300 transition-colors">Librería</a>
+        <a routerLink="/" class="hover:text-gray-300 transition-colors">Inicio</a>
+        <a routerLink="/menu/bebidas" class="hover:text-gray-300 transition-colors">Menú</a>
+        <a routerLink="/libreria/novedades" class="hover:text-gray-300 transition-colors">Librería</a>
       </div>
       <div class="flex flex-col space-y-2">
-        <a href="/clublectura" class="hover:text-gray-300 transition-colors">Comunidad</a>
-        <a href="/contacto/ubicacion" class="hover:text-gray-300 transition-colors">Contacto</a>
-        <a href="/contacto/faq" class="hover:text-gray-300 transition-colors mt-4">FAQ</a>
-        <a href="/contacto/facturacion" class="hover:text-gray-300 transition-colors">Facturación</a>
+        <a routerLink="/clublectura" class="hover:text-gray-300 transition-colors">Comunidad</a>
+        <a routerLink="/contacto/ubicacion" class="hover:text-gray-300 transition-colors">Contacto</a>
+        <a routerLink="/contacto/faq" class="hover:text-gray-300 transition-colors mt-4">FAQ</a>
+        <a routerLink="/contacto/facturacion" class="hover:text-gray-300 transition-colors">Facturación</a>
       </div>
     </div>
 
   </div>
-      <div class="w-full flex flex-col border-t border-white border-opacity-10 mt-10 pt-6 -mb-4 items-center text-xs text-white opacity-60">
+      <div class="w-full flex flex-col border-t border-white border-opacity-10 mt-10 pt-6 -mb-4 items-center text-xs text-white/90">
   <div class="w-full flex flex-row justify-center items-center gap-6">
     <p class="m-0">© 2026 Epígrafe. Todos los derechos reservados.</p>
 
-    <button (click)="abrirModalPrivacidad()" class="hover:text-white transition-colors underline">
+    <button type="button" (click)="abrirModalPrivacidad()" class="hover:text-white transition-colors underline">
       Aviso de Privacidad
     </button>
 
@@ -74,9 +85,9 @@
 </div>
 
  @if (mostrarModal) {
-  <div class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white text-gray-800 p-8 rounded-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto">
-      <h2 class="text-2xl text-center font-serif font-bold mb-4">Aviso de Privacidad</h2>
+  <div class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4" (click)="mostrarModal = false" (keydown.escape)="mostrarModal = false">
+    <div class="bg-white text-gray-800 p-8 rounded-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="titulo-privacidad" (click)="$event.stopPropagation()">
+      <h2 id="titulo-privacidad" class="text-2xl text-center font-serif font-bold mb-4">Aviso de Privacidad</h2>
       <p class="text-sm mb-4 text-justify">
         <b>Aviso de Privacidad y Confidencialidad – Epígrafe</b> <br> <br>
         Responsable: <br>
@@ -107,7 +118,7 @@
       </p>
 
       <div class="flex justify-end">
-        <button (click)="mostrarModal = false" class="bg-verde-epigrafe text-white px-6 py-2 rounded-lg font-bold">
+        <button type="button" (click)="mostrarModal = false" autofocus class="bg-verde-epigrafe text-white px-6 py-2 rounded-lg font-bold">
           Entendido
         </button>
       </div>

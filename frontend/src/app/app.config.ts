@@ -1,4 +1,5 @@
-import { ApplicationConfig, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, LOCALE_ID, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideServiceWorker } from '@angular/service-worker';
 import { registerLocaleData } from '@angular/common';
 import localeEsMx from '@angular/common/locales/es-MX';
 import { provideRouter } from '@angular/router';
@@ -16,7 +17,14 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
     provideHttpClient(withInterceptors([authInterceptor])),
-    { provide: LOCALE_ID, useValue: 'es-MX' }
+    { provide: LOCALE_ID, useValue: 'es-MX' },
+    // PWA: instalable y la interfaz abre sin conexión. Solo se guardan en caché los archivos
+    // de la app (JS, CSS, imágenes); las respuestas de la API nunca, porque llevan datos
+    // personales y pedidos que deben estar siempre al día.
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000'
+    })
   ]
 };
 
