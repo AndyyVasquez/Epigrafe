@@ -1,5 +1,6 @@
 const pool = require('../models/db');
 const { obtenerProveedor } = require('../pagos');
+const { notificarPedidoNuevo } = require('../notificaciones/push');
 
 const MONEDA = 'MXN';
 const PORCENTAJE_DESCUENTO_PROMO = 15;
@@ -187,6 +188,10 @@ async function checkout(req, res) {
         );
 
         await client.query('COMMIT');
+
+        // Solo después del COMMIT: no se avisa de un pedido que pudiera revertirse.
+        // Va en segundo plano y nunca hace fallar el cobro.
+        notificarPedidoNuevo(pedido.rows[0]);
 
         return res.status(201).json({
             mensaje: '¡Pago realizado! Te esperamos en mostrador.',

@@ -105,6 +105,15 @@ CREATE TABLE IF NOT EXISTS inscripciones_eventos (
     creado_en   TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     UNIQUE (evento_id, correo)
 );
+
+-- Notificaciones push al reloj (Firebase Cloud Messaging). Un token FCM por sesión de
+-- reloj: si la sesión se revoca (desvincular) o caduca, el reloj deja de recibir avisos,
+-- y al borrarse la sesión se borra también su token (ON DELETE CASCADE).
+CREATE TABLE IF NOT EXISTS push_reloj (
+    jti             UUID PRIMARY KEY REFERENCES sesiones(jti) ON DELETE CASCADE,
+    token           TEXT NOT NULL,
+    actualizado_en  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
 async function inicializarEsquema() {

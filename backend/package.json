@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "test": "node --test tests/push.test.js tests/app.integracion.test.js",
+    "start": "node server.js",
+    "test:api": "node --test tests/api.integracion.test.js",
+    "lint": "eslint ."
   },
   "keywords": [],
   "author": "",
@@ -17,11 +19,15 @@
     "express": "^5.2.1",
     "express-rate-limit": "^7.4.1",
     "express-validator": "^7.2.0",
+    "firebase-admin": "^13.10.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.22.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
     "nodemon": "^3.1.14"
   }
 }
