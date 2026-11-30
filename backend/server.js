@@ -13,6 +13,7 @@ const pool = require('./models/db');
 const { inicializarEsquema, limpiarCaducados } = require('./models/esquema');
 const contactoRoutes = require('./routes/contactoRoutes');
 const { checkout } = require('./controllers/pagosController');
+const crearRutasEventos = require('./routes/eventosRoutes');
 
 const app = express();
 
@@ -59,8 +60,14 @@ app.use(cors({
         return callback(new Error('Origen no permitido por CORS'));
     }
 }));
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ limit: '10mb', extended: true }));
+// Límite del cuerpo de las peticiones: pequeño por defecto (evita abusos de memoria)
+// y más amplio solo en las rutas que suben imágenes en base64 (catálogo y eventos).
+const jsonConImagenes = express.json({ limit: '6mb' });
+const jsonNormal = express.json({ limit: '100kb' });
+app.use((req, res, next) =>
+    (/^\/api\/(catalogo|eventos)/.test(req.path) ? jsonConImagenes : jsonNormal)(req, res, next)
+);
+app.use(express.urlencoded({ limit: '100kb', extended: true }));
 
 // Ninguna respuesta de esta API debe guardarse en caché del navegador.
 app.use((req, res, next) => {
@@ -73,6 +80,15 @@ app.use('/api/contacto', contactoRoutes);
 // Roles de cuentas de personas. El rol "Reloj" es solo para tokens de dispositivo (V2)
 // y únicamente se acepta en las rutas que lo nombran de forma explícita.
 const ROLES_WEB = ['Usuario', 'Administrador', 'Editor'];
+const ROLES_PERSONAL = ['Administrador', 'Editor'];
+
+/**
+ * Un reloj vinculado por personal (Administrador/Editor) trabaja en modo "personal":
+ * ve los pedidos recientes y puede cambiar su estado. Si lo vinculó un cliente, trabaja
+ * en modo "cliente": solo ve los pedidos de esa cuenta y no puede modificarlos.
+ */
+const esRelojDePersonal = (usuario) =>
+    usuario.rol === 'Reloj' && ROLES_PERSONAL.includes(usuario.rolTitular);
 const DURACION_SESION_WEB_H = 2;
 const DURACION_SESION_RELOJ_DIAS = 30;
 
@@ -95,61 +111,87 @@ async function emitirToken({ usuarioId, correo, rol, tipo, duracionSeg, descripc
 
 const hashSha256 = (texto) => crypto.createHash('sha256').update(texto).digest('hex');
 
+// Política de contraseñas (misma en registro y cambio de contraseña).
+const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*])[a-zA-Z\d!@#$%^&*]{9,}$/;
+const MENSAJE_PASSWORD = 'La contraseña debe tener al menos 9 caracteres, incluir una mayúscula, una minúscula, un número y un carácter especial (!@#$%^&*).';
 
-app.post('/api/auth/registro', async (req, res) => {
-    const { nombre, apellidos, correo, password, telefono, genero, gusto_literario } = req.req_body || req.body;
+// Protección contra fuerza bruta: solo cuentan los intentos fallidos.
+const limiteLogin = rateLimit({
+    windowMs: 15 * 60 * 1000, max: 10, skipSuccessfulRequests: true,
+    standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Demasiados intentos de inicio de sesión. Espera 15 minutos e inténtalo de nuevo.' },
+});
+const limiteRegistro = rateLimit({
+    windowMs: 60 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Demasiados registros desde esta red. Intenta más tarde.' },
+});
+const limiteCambioPassword = rateLimit({
+    windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Demasiados intentos. Intenta más tarde.' },
+});
+
+
+app.post('/api/auth/registro', limiteRegistro, async (req, res) => {
+    const { nombre, apellidos, correo, password, telefono, genero, gusto_literario } = req.body || {};
 
     // Validaciones de formato en el servidor
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    // Mínimo 9 caracteres, al menos una minúscula, una mayúscula, un número y un carácter especial
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*])[a-zA-Z\d!@#$%^&*]{9,}$/;
     const phoneRegex = /^\d{10}$/;
+    const texto = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
-    if (!emailRegex.test(correo)) {
+    if (!texto(nombre, 100)) {
+        return res.status(400).json({ error: 'El nombre es obligatorio.' });
+    }
+    if (typeof correo !== 'string' || correo.length > 150 || !emailRegex.test(correo)) {
         return res.status(400).json({ error: 'El formato del correo electrónico no es válido.' });
     }
-
-    if (!passwordRegex.test(password)) {
-        return res.status(400).json({ error: 'La contraseña debe tener al menos 9 caracteres, incluir una mayúscula, una minúscula, un número y un carácter especial.' });
+    if (typeof password !== 'string' || password.length > 72 || !PASSWORD_REGEX.test(password)) {
+        return res.status(400).json({ error: MENSAJE_PASSWORD });
     }
-
-    if (telefono && !phoneRegex.test(telefono)) {
+    if (telefono && !phoneRegex.test(String(telefono))) {
         return res.status(400).json({ error: 'El teléfono debe contener exactamente 10 dígitos numéricos.' });
     }
 
+    const client = await pool.connect();
     try {
         // Cifrado/Hash de contraseña con Salt de 10 rondas
-        const salt = await bcrypt.genSalt(10);
-        const passwordHash = await bcrypt.hash(password, salt);
+        const passwordHash = await bcrypt.hash(password, 10);
 
-        // Insertar usuario
-        const nuevoUsuario = await pool.query(
-            `INSERT INTO usuarios (nombre, apellidos, correo, password, telefono, genero, gusto_literario) 
-             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, correo`,
-            [nombre, apellidos, correo, passwordHash, telefono, genero, gusto_literario]
+        // Usuario + rol en una sola transacción: no quedan cuentas sin rol.
+        await client.query('BEGIN');
+        const nuevoUsuario = await client.query(
+            `INSERT INTO usuarios (nombre, apellidos, correo, password, telefono, genero, gusto_literario)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+            [texto(nombre, 100), texto(apellidos, 100), correo.trim().toLowerCase(), passwordHash,
+             telefono || null, texto(genero, 30), texto(gusto_literario, 100)]
         );
-
-        const usuarioId = nuevoUsuario.rows[0].id;
-
         // Asignar rol por defecto: Usuario
-        await pool.query('INSERT INTO usuario_rol (usuario_id, rol_id) VALUES ($1, 3)', [usuarioId]);
+        await client.query('INSERT INTO usuario_rol (usuario_id, rol_id) VALUES ($1, 3)', [nuevoUsuario.rows[0].id]);
+        await client.query('COMMIT');
 
         res.status(201).json({ mensaje: 'Usuario registrado exitosamente con rol de Usuario' });
     } catch (err) {
-        if (err.code === '23505') { 
+        await client.query('ROLLBACK').catch(() => {});
+        if (err.code === '23505') {
             return res.status(400).json({ error: 'El correo electrónico ya está registrado.' });
         }
+        console.error('Error en registro:', err);
         res.status(500).json({ error: 'Error interno del servidor al registrar.' });
+    } finally {
+        client.release();
     }
 });
 
 
-app.post('/api/auth/login', async (req, res) => {
-    const { correo, password } = req.body;
+app.post('/api/auth/login', limiteLogin, async (req, res) => {
+    const { correo, password } = req.body || {};
+    if (typeof correo !== 'string' || typeof password !== 'string' || !correo || !password || password.length > 200) {
+        return res.status(400).json({ error: 'Escribe tu correo y contraseña.' });
+    }
 
     try {
         // Verificar si el usuario existe
-       const usuarioRes = await pool.query('SELECT * FROM usuarios WHERE correo = $1', [correo]);
+       const usuarioRes = await pool.query('SELECT * FROM usuarios WHERE LOWER(correo) = LOWER($1)', [correo.trim()]);
         if (usuarioRes.rows.length === 0) {
             // H5 (auditoría) — Mismo mensaje que cuando la contraseña es incorrecta,
             // para no revelar si un correo está registrado (evita enumeración de usuarios).
@@ -161,14 +203,14 @@ app.post('/api/auth/login', async (req, res) => {
         // Verificación de estado de la cuenta: una cuenta deshabilitada
         // permanece guardada en el sistema (no se borra), pero no puede
         // iniciar sesión aunque la contraseña sea correcta.
-        if (!usuario.habilitado) {
-            return res.status(403).json({ error: 'Esta cuenta está deshabilitada. Contacta a un administrador.' });
-        }
-
-        // Validación de credenciales comparando hashes
+        // Validación de credenciales comparando hashes. Se comprueba ANTES del estado
+        // de la cuenta para no revelar a un tercero que el correo existe y está deshabilitado.
         const validPassword = await bcrypt.compare(password, usuario.password);
         if (!validPassword) {
             return res.status(401).json({ error: 'Credenciales inválidas.' });
+        }
+        if (!usuario.habilitado) {
+            return res.status(403).json({ error: 'Esta cuenta está deshabilitada. Contacta a un administrador.' });
         }
 
         // Registrar el último inicio de sesión exitoso
@@ -180,7 +222,10 @@ app.post('/api/auth/login', async (req, res) => {
              JOIN usuario_rol ur ON r.id = ur.rol_id 
              WHERE ur.usuario_id = $1`, [usuario.id]
         );
-        const rol = rolRes.rows[0].nombre;
+        const rol = rolRes.rows[0]?.nombre;
+        if (!rol) {
+            return res.status(403).json({ error: 'Tu cuenta no tiene un rol asignado. Contacta a un administrador.' });
+        }
 
         // Generar Token de Sesión (JWT) y registrarlo (V6: revocable al cerrar sesión)
         const token = await emitirToken({
@@ -236,10 +281,16 @@ const verificarTokenyRol = (rolesPermitidos) => {
             return res.status(401).json({ error: 'Token inválido o sesión expirada.' });
         }
 
+        let rolTitular;
         try {
+            // También se lee el rol ACTUAL del dueño de la cuenta: un reloj vinculado hereda
+            // los permisos de quien lo vinculó, y si esa persona cambia de rol, el reloj también.
             const sesion = await pool.query(
-                `SELECT s.revocada_en, s.expira_en, u.habilitado
-                 FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id
+                `SELECT s.revocada_en, s.expira_en, u.habilitado, r.nombre AS rol_actual
+                 FROM sesiones s
+                 JOIN usuarios u ON u.id = s.usuario_id
+                 LEFT JOIN usuario_rol ur ON ur.usuario_id = u.id
+                 LEFT JOIN roles r ON r.id = ur.rol_id
                  WHERE s.jti = $1`,
                 [verificado.jti]
             );
@@ -247,12 +298,13 @@ const verificarTokenyRol = (rolesPermitidos) => {
             if (!fila || fila.revocada_en || new Date(fila.expira_en) <= new Date() || !fila.habilitado) {
                 return res.status(401).json({ error: 'Token inválido o sesión expirada.' });
             }
+            rolTitular = fila.rol_actual;
         } catch (err) {
             console.error('Error al validar la sesión:', err);
             return res.status(500).json({ error: 'No se pudo validar la sesión.' });
         }
 
-        req.usuario = verificado;
+        req.usuario = { ...verificado, rolTitular };
         const rol = verificado.role || verificado.rol;
         const permitidos = rolesPermitidos || ROLES_WEB;
         if (!permitidos.includes(rol)) {
@@ -277,6 +329,11 @@ app.post('/api/auth/logout', verificarTokenyRol([...ROLES_WEB, 'Reloj']), async 
         res.status(500).json({ error: 'No se pudo cerrar la sesión.' });
     }
 });
+
+// Eventos culturales y club de lectura (ver routes/eventosRoutes.js)
+const rutasEventos = crearRutasEventos(verificarTokenyRol);
+app.use('/api/eventos', rutasEventos.eventos);
+app.use('/api/club-lectura', rutasEventos.club);
 
 // Rutas Protegidas 
 app.get('/api/admin/dashboard', verificarTokenyRol(['Administrador']), (req, res) => {
@@ -356,57 +413,89 @@ app.patch('/api/admin/usuarios/:id/estado', verificarTokenyRol(['Administrador']
 });
 
 // H2 (auditoría) — Requiere sesión válida (cualquier rol) para cambiar contraseña.
-app.put('/api/usuarios/cambiar-password', verificarTokenyRol(), async (req, res) => {
-    const { correo, passwordActual, nuevoPassword } = req.body;
+// La cuenta se toma del token (no de un correo en el cuerpo) y, al cambiarla,
+// se cierran las demás sesiones abiertas de esa cuenta.
+app.put('/api/usuarios/cambiar-password', limiteCambioPassword, verificarTokenyRol(), async (req, res) => {
+    const { passwordActual, nuevoPassword } = req.body || {};
+    if (typeof passwordActual !== 'string' || !passwordActual) {
+        return res.status(400).json({ error: 'Escribe tu contraseña actual.' });
+    }
+    if (typeof nuevoPassword !== 'string' || nuevoPassword.length > 72 || !PASSWORD_REGEX.test(nuevoPassword)) {
+        return res.status(400).json({ error: MENSAJE_PASSWORD });
+    }
+    if (nuevoPassword === passwordActual) {
+        return res.status(400).json({ error: 'La nueva contraseña debe ser distinta de la actual.' });
+    }
     try {
-        const usuario = await pool.query('SELECT * FROM usuarios WHERE correo = $1', [correo]);
+        const usuario = await pool.query('SELECT password FROM usuarios WHERE id = $1', [req.usuario.id]);
         if (usuario.rows.length === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
 
-        // Aquí puedes validar con bcrypt si usas hash, o actualizar directamente:
-        const bcrypt = require('bcryptjs');
         const match = await bcrypt.compare(passwordActual, usuario.rows[0].password);
-        
         if (!match) return res.status(400).json({ error: 'La contraseña actual es incorrecta' });
 
-        const salt = await bcrypt.genSalt(10);
-        const hashNuevo = await bcrypt.hash(nuevoPassword, salt);
-
-        await pool.query('UPDATE usuarios SET password = $1 WHERE correo = $2', [hashNuevo, correo]);
+        const hashNuevo = await bcrypt.hash(nuevoPassword, 10);
+        await pool.query(
+            'UPDATE usuarios SET password = $1, requiere_cambio_password = FALSE WHERE id = $2',
+            [hashNuevo, req.usuario.id]
+        );
+        await pool.query(
+            'UPDATE sesiones SET revocada_en = NOW() WHERE usuario_id = $1 AND jti <> $2 AND revocada_en IS NULL',
+            [req.usuario.id, req.usuario.jti]
+        );
         res.json({ mensaje: '¡Contraseña actualizada con éxito!' });
     } catch (err) {
+        console.error('Error al cambiar contraseña:', err);
         res.status(500).json({ error: 'Error del servidor al cambiar contraseña' });
     }
 });
 
-//mensaje Escríbenos
-app.post('/api/contacto', async (req, res) => {
-    const { nombre, correo, asunto, mensaje } = req.body;
+// Marca/desmarca que un usuario deba cambiar su contraseña en el próximo inicio de sesión.
+// (El panel de administración ya la llamaba, pero la ruta no existía.)
+app.patch('/api/admin/usuarios/:id/requiere-cambio-password', verificarTokenyRol(['Administrador']), async (req, res) => {
+    const id = Number(req.params.id);
+    const { requiereCambioPassword } = req.body || {};
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Identificador inválido.' });
+    if (typeof requiereCambioPassword !== 'boolean') {
+        return res.status(400).json({ error: 'El campo "requiereCambioPassword" debe ser true o false.' });
+    }
     try {
-        const nuevoMensaje = await pool.query(
-            'INSERT INTO mensajes_contacto (nombre, correo, asunto, mensaje) VALUES ($1, $2, $3, $4) RETURNING *',
-            [nombre, correo, asunto, mensaje]
+        const r = await pool.query(
+            'UPDATE usuarios SET requiere_cambio_password = $1 WHERE id = $2 RETURNING id',
+            [requiereCambioPassword, id]
         );
-        res.status(201).json({ mensaje: 'Mensaje enviado con éxito', id: nuevoMensaje.rows[0].id });
+        if (r.rows.length === 0) return res.status(404).json({ error: 'Usuario no encontrado.' });
+        res.json({ mensaje: 'Usuario actualizado.' });
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ error: 'Error interno en el servidor' });
+        console.error('Error al actualizar requiere_cambio_password:', err);
+        res.status(500).json({ error: 'No se pudo actualizar el usuario.' });
     }
 });
 
-// V1 — Listar pedidos requiere sesión. Un cliente (rol Usuario) solo ve SUS pedidos;
-// el personal (Administrador/Editor) y los relojes vinculados ven los 15 más recientes.
+// El formulario "Escríbenos" se atiende en routes/contactoRoutes.js (con validación y
+// límite de envíos). Aquí había una ruta duplicada sin validar que nunca llegaba a ejecutarse.
+
+// V1 — Listar pedidos requiere sesión. Un cliente (rol Usuario) y el reloj que él vinculó
+// solo ven SUS pedidos; el personal (Administrador/Editor) y sus relojes ven los 30 más recientes.
 app.get('/api/pedidos', verificarTokenyRol([...ROLES_WEB, 'Reloj']), async (req, res) => {
     try {
-        const columnas = `id, usuario_id, nombre_cliente, correo_cliente, telefono_cliente, productos, total, estado, creado_en`;
-        const esCliente = req.usuario.rol === 'Usuario';
+        // Se agregan (sin romper al reloj, que ignora campos extra) los datos del pago aprobado.
+        const consulta = `
+            SELECT p.id, p.usuario_id, p.nombre_cliente, p.correo_cliente, p.telefono_cliente,
+                   p.productos, p.total, p.estado, p.creado_en,
+                   pg.referencia AS pago_referencia, pg.ultimos4 AS pago_ultimos4, pg.proveedor AS pago_proveedor
+            FROM pedidos_pickup p
+            LEFT JOIN LATERAL (
+                SELECT referencia, ultimos4, proveedor FROM pagos
+                WHERE pedido_id = p.id AND estado = 'aprobado' ORDER BY id DESC LIMIT 1
+            ) pg ON TRUE`;
+        const esPersonal = ROLES_PERSONAL.includes(req.usuario.rol) || esRelojDePersonal(req.usuario);
+        // ?mios=1 -> solo los pedidos de la propia cuenta, aunque sea personal
+        // (lo usan el banner de seguimiento y "Mi pedido": un admin no debe ver ahí el pedido de otra persona).
+        const soloMios = req.query.mios === '1' || req.query.mios === 'true';
+        const esCliente = !esPersonal || soloMios;
         const resultado = esCliente
-            ? await pool.query(
-                `SELECT ${columnas} FROM pedidos_pickup WHERE usuario_id = $1 ORDER BY id DESC LIMIT 15`,
-                [req.usuario.id]
-            )
-            : await pool.query(
-                `SELECT ${columnas} FROM pedidos_pickup ORDER BY id DESC LIMIT 15`
-            );
+            ? await pool.query(`${consulta} WHERE p.usuario_id = $1 ORDER BY p.id DESC LIMIT 15`, [req.usuario.id])
+            : await pool.query(`${consulta} ORDER BY p.id DESC LIMIT 30`);
         res.status(200).json(resultado.rows);
     } catch (err) {
         console.error("Error al obtener los pedidos:", err);
@@ -419,50 +508,48 @@ app.get('/api/pedidos', verificarTokenyRol([...ROLES_WEB, 'Reloj']), async (req,
 app.post('/api/pedidos', verificarTokenyRol(['Administrador', 'Editor']), async (req, res) => {
     const { usuario_id, nombre_cliente, correo_cliente, telefono_cliente, productos, total } = req.body;
 
-    if (!usuario_id || !correo_cliente) {
-        return res.status(401).json({ error: 'Debes iniciar sesión para realizar un pedido de pickup.' });
+    if (!usuario_id || !correo_cliente || !Array.isArray(productos) || productos.length === 0) {
+        return res.status(400).json({ error: 'Faltan datos del pedido (cliente y productos).' });
     }
 
+    // Transacción en UNA sola conexión (con pool.query cada sentencia podía ir a otra conexión).
+    const client = await pool.connect();
     try {
-        await pool.query('BEGIN');
+        await client.query('BEGIN');
 
-        for (let item of productos) {
-            if (item.id) {
-                const checkStock = await pool.query('SELECT stock FROM productos_catalogo WHERE id = $1', [item.id]);
-                
+        for (const item of productos) {
+            if (item && item.id) {
+                const checkStock = await client.query('SELECT stock FROM productos_catalogo WHERE id = $1 FOR UPDATE', [item.id]);
                 if (checkStock.rows.length > 0) {
-                    const stockActual = checkStock.rows[0].stock;
-                    if (stockActual <= 0) {
-                        await pool.query('ROLLBACK');
+                    if (checkStock.rows[0].stock <= 0) {
+                        await client.query('ROLLBACK');
                         return res.status(400).json({ error: `Lo sentimos, el producto "${item.titulo || item.nombre}" se ha agotado.` });
                     }
-                    await pool.query('UPDATE productos_catalogo SET stock = stock - 1 WHERE id = $1', [item.id]);
+                    await client.query('UPDATE productos_catalogo SET stock = stock - 1 WHERE id = $1', [item.id]);
                 }
             }
         }
 
         // Obtener la fecha y hora exacta en la zona horaria de México Centro
-        const fechaHoraMexico = new Date().toLocaleString("en-US", { timeZone: "America/Mexico_City" });
-        const fechaLocal = new Date(fechaHoraMexico);
+        const fechaLocal = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Mexico_City' }));
 
-        const query = `
-            INSERT INTO pedidos_pickup (usuario_id, nombre_cliente, correo_cliente, telefono_cliente, productos, total, estado, creado_en) 
-            VALUES ($1, $2, $3, $4, $5, $6, 'Preparando en mostrador', $7) RETURNING *;
-        `;
-        const values = [usuario_id, nombre_cliente, correo_cliente, telefono_cliente, JSON.stringify(productos), total, fechaLocal];
-        const nuevoPedido = await pool.query(query, values);
+        const nuevoPedido = await client.query(
+            `INSERT INTO pedidos_pickup (usuario_id, nombre_cliente, correo_cliente, telefono_cliente, productos, total, estado, creado_en)
+             VALUES ($1, $2, $3, $4, $5, $6, 'Preparando en mostrador', $7) RETURNING *`,
+            [usuario_id, nombre_cliente, correo_cliente, telefono_cliente, JSON.stringify(productos), Number(total) || 0, fechaLocal]
+        );
 
-        await pool.query('COMMIT');
-        
-        res.status(201).json({ 
-            mensaje: '¡Pedido confirmado! Te esperamos en mostrador.', 
-            pedido: nuevoPedido.rows[0] 
+        await client.query('COMMIT');
+        res.status(201).json({
+            mensaje: '¡Pedido confirmado! Te esperamos en mostrador.',
+            pedido: nuevoPedido.rows[0]
         });
-
     } catch (err) {
-        await pool.query('ROLLBACK');
-        console.error("Error en pickup:", err);
-        res.status(500).json({ error: 'No se pudo procesar el pedido.', detalle: err.message });
+        await client.query('ROLLBACK').catch(() => {});
+        console.error('Error en pickup:', err);
+        res.status(500).json({ error: 'No se pudo procesar el pedido.' });
+    } finally {
+        client.release();
     }
 });
 
@@ -474,12 +561,26 @@ const limiteCheckout = rateLimit({
 });
 app.post('/api/pagos/checkout', limiteCheckout, verificarTokenyRol(ROLES_WEB), checkout);
 
+// Estados válidos de un pedido pickup (los mismos que usan el panel y el reloj).
+const ESTADOS_PEDIDO = ['Preparando en mostrador', '¡Pedido listo para recoger!', 'Entregado', 'Cancelado'];
+
 // Cambiar el estatus de un pedido (Panel de Administración)
 // H2 (auditoría) — Solo personal autorizado puede cambiar el estado de un pedido.
 // V2 — También un reloj vinculado por personal autorizado.
 app.patch('/api/pedidos/:id/estado', verificarTokenyRol(['Administrador', 'Editor', 'Reloj']), async (req, res) => {
     const { id } = req.params;
-    const { estado } = req.body; // Ej: "Preparando en mostrador", "Listo para recoger", "Entregado"
+    const { estado } = req.body || {};
+    if (!Number.isInteger(Number(id)) || Number(id) <= 0) {
+        return res.status(400).json({ error: 'Identificador inválido.' });
+    }
+    if (!ESTADOS_PEDIDO.includes(estado)) {
+        return res.status(400).json({ error: 'Estado de pedido no válido.' });
+    }
+
+    // Un reloj vinculado por un cliente es solo de consulta
+    if (req.usuario.rol === 'Reloj' && !esRelojDePersonal(req.usuario)) {
+        return res.status(403).json({ error: 'Este reloj solo puede consultar tus pedidos.' });
+    }
 
     try {
         const resultado = await pool.query(
@@ -506,14 +607,16 @@ app.patch('/api/pedidos/:id/estado', verificarTokenyRol(['Administrador', 'Edito
 //
 //  1. El reloj llama POST /api/reloj/vinculacion  -> recibe { id, codigo, secreto }.
 //     Muestra el código de 6 dígitos y guarda id + secreto en memoria.
-//  2. Una persona del personal, con sesión iniciada en la web desde su teléfono,
-//     escribe el código en el panel -> POST /api/reloj/vinculacion/confirmar.
+//  2. El reloj muestra también un QR con https://<web>/vincular-reloj?codigo=XXXXXX.
+//     La persona lo escanea con su teléfono, inicia sesión en la web (cualquier cuenta)
+//     y confirma -> POST /api/reloj/vinculacion/confirmar. El personal también puede
+//     escribir el código a mano en el panel de administración.
 //  3. El reloj consulta POST /api/reloj/vinculacion/token { id, secreto } cada pocos
 //     segundos; cuando ya está confirmado recibe UNA sola vez su token (rol "Reloj").
 //
-// El código solo sirve 10 minutos y únicamente puede confirmarlo alguien con sesión
-// de Administrador/Editor. El secreto evita que otro dispositivo que vea el código
-// en pantalla se lleve el token.
+// El reloj hereda el alcance de quien lo vinculó (ver esRelojDePersonal): un cliente
+// solo verá sus propios pedidos. El código solo sirve 10 minutos y exige sesión web.
+// El secreto evita que otro dispositivo que vea el código en pantalla se lleve el token.
 // ─────────────────────────────────────────────────────────────────────────────
 const VIGENCIA_CODIGO_MIN = 10;
 
@@ -564,7 +667,7 @@ app.post('/api/reloj/vinculacion', limiteSolicitudReloj, async (req, res) => {
 });
 
 app.post('/api/reloj/vinculacion/confirmar', limiteConfirmarReloj,
-    verificarTokenyRol(['Administrador', 'Editor']), async (req, res) => {
+    verificarTokenyRol(ROLES_WEB), async (req, res) => {
     const codigo = String(req.body?.codigo || '').trim();
     if (!/^\d{6}$/.test(codigo)) {
         return res.status(400).json({ error: 'El código debe tener 6 dígitos.' });
@@ -584,7 +687,13 @@ app.post('/api/reloj/vinculacion/confirmar', limiteConfirmarReloj,
         if (resultado.rows.length === 0) {
             return res.status(404).json({ error: 'Código inválido o expirado.' });
         }
-        res.json({ mensaje: 'Reloj vinculado. En unos segundos mostrará los pedidos.' });
+        const modo = ROLES_PERSONAL.includes(req.usuario.rol) ? 'personal' : 'cliente';
+        res.json({
+            mensaje: modo === 'personal'
+                ? 'Reloj vinculado. En unos segundos mostrará los pedidos.'
+                : 'Reloj vinculado. En unos segundos mostrará tus pedidos.',
+            modo,
+        });
     } catch (err) {
         console.error('Error al confirmar vinculación:', err);
         res.status(500).json({ error: 'No se pudo confirmar la vinculación.' });
@@ -644,8 +753,22 @@ app.post('/api/reloj/vinculacion/token', limiteTokenReloj, async (req, res) => {
     }
 });
 
-// Relojes vinculados y activos. El Administrador ve todos; un Editor, solo los suyos.
-app.get('/api/reloj/dispositivos', verificarTokenyRol(['Administrador', 'Editor']), async (req, res) => {
+// Perfil del reloj: a nombre de quién está vinculado y en qué modo trabaja.
+app.get('/api/reloj/perfil', verificarTokenyRol(['Reloj']), async (req, res) => {
+    try {
+        const r = await pool.query('SELECT nombre FROM usuarios WHERE id = $1', [req.usuario.id]);
+        res.json({
+            nombre: r.rows[0]?.nombre?.trim() || '',
+            modo: esRelojDePersonal(req.usuario) ? 'personal' : 'cliente',
+        });
+    } catch (err) {
+        console.error('Error al obtener el perfil del reloj:', err);
+        res.status(500).json({ error: 'No se pudo obtener el perfil del reloj.' });
+    }
+});
+
+// Relojes vinculados y activos. El Administrador ve todos; cualquier otra cuenta, solo los suyos.
+app.get('/api/reloj/dispositivos', verificarTokenyRol(ROLES_WEB), async (req, res) => {
     try {
         const esAdmin = req.usuario.rol === 'Administrador';
         const resultado = await pool.query(
@@ -664,7 +787,7 @@ app.get('/api/reloj/dispositivos', verificarTokenyRol(['Administrador', 'Editor'
 });
 
 // Desvincular (revocar) un reloj desde la web, p. ej. si se pierde.
-app.delete('/api/reloj/dispositivos/:jti', verificarTokenyRol(['Administrador', 'Editor']), async (req, res) => {
+app.delete('/api/reloj/dispositivos/:jti', verificarTokenyRol(ROLES_WEB), async (req, res) => {
     const { jti } = req.params;
     if (!/^[0-9a-f-]{36}$/i.test(jti)) {
         return res.status(400).json({ error: 'Identificador inválido.' });
@@ -705,19 +828,45 @@ app.get('/api/catalogo', async (req, res) => {
     }
 });
 
+// Validación común de productos del catálogo (crear y actualizar).
+const CATEGORIAS_CATALOGO = ['libro', 'bebida', 'postre', 'promocion', 'merch'];
+const IMAGEN_PERMITIDA = /^(img\/[\w\-./]+|https:\/\/\S+|data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+)$/;
+function validarProducto(body = {}) {
+    const { categoria, titulo, precio, stock, imagen } = body;
+    if (!CATEGORIAS_CATALOGO.includes(categoria)) return 'Categoría no válida.';
+    if (typeof titulo !== 'string' || !titulo.trim() || titulo.length > 150) return 'El título es obligatorio (máx. 150 caracteres).';
+    if (!(Number(precio) >= 0) || Number(precio) > 100000) return 'El precio no es válido.';
+    if (!Number.isInteger(Number(stock)) || Number(stock) < 0) return 'El stock debe ser un número entero mayor o igual a 0.';
+    if (imagen && (typeof imagen !== 'string' || imagen.length > 4_000_000 || !IMAGEN_PERMITIDA.test(imagen))) {
+        return 'La imagen no es válida o pesa más de 3 MB.';
+    }
+    for (const campo of ['autor', 'tipo_etiqueta']) {
+        if (body[campo] && (typeof body[campo] !== 'string' || body[campo].length > 150)) return `El campo ${campo} no es válido.`;
+    }
+    if (body.descripcion && (typeof body.descripcion !== 'string' || body.descripcion.length > 2000)) {
+        return 'La descripción es demasiado larga (máx. 2000 caracteres).';
+    }
+    return null;
+}
+const valoresProducto = (b) => [
+    b.categoria, b.titulo.trim(), b.autor?.trim() || null, b.descripcion?.trim() || null,
+    Number(b.precio), Number(b.stock), b.imagen || null, b.tipo_etiqueta?.trim() || null,
+];
+
 // CREAR PRODUCTO (CRUD - Admin)
 // H2 (auditoría) — Crear producto: solo Administrador o Editor.
 app.post('/api/catalogo', verificarTokenyRol(['Administrador', 'Editor']), async (req, res) => {
-    const { categoria, titulo, autor, descripcion, precio, stock, imagen, tipo_etiqueta } = req.body;
+    const error = validarProducto(req.body);
+    if (error) return res.status(400).json({ error });
     try {
         const nuevo = await pool.query(
-            `INSERT INTO productos_catalogo (categoria, titulo, autor, descripcion, precio, stock, imagen, tipo_etiqueta) 
+            `INSERT INTO productos_catalogo (categoria, titulo, autor, descripcion, precio, stock, imagen, tipo_etiqueta)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-            [categoria, titulo, autor, descripcion, precio, stock, imagen, tipo_etiqueta]
+            valoresProducto(req.body)
         );
         res.status(201).json({ mensaje: 'Producto creado con éxito', producto: nuevo.rows[0] });
     } catch (err) {
-      console.error("DETALLE DEL ERROR:", err);
+        console.error('Error al crear producto:', err);
         res.status(500).json({ error: 'Error al crear el producto' });
     }
 });
@@ -725,14 +874,16 @@ app.post('/api/catalogo', verificarTokenyRol(['Administrador', 'Editor']), async
 // ACTUALIZAR PRODUCTO (CRUD - Admin)
 // H2 (auditoría) — Actualizar producto: solo Administrador o Editor.
 app.put('/api/catalogo/:id', verificarTokenyRol(['Administrador', 'Editor']), async (req, res) => {
-    const { id } = req.params;
-    const { categoria, titulo, autor, descripcion, precio, stock, imagen, tipo_etiqueta } = req.body;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Identificador inválido.' });
+    const error = validarProducto(req.body);
+    if (error) return res.status(400).json({ error });
     try {
         const actualizado = await pool.query(
-            `UPDATE productos_catalogo 
-             SET categoria = $1, titulo = $2, autor = $3, descripcion = $4, precio = $5, stock = $6, imagen = $7, tipo_etiqueta = $8 
+            `UPDATE productos_catalogo
+             SET categoria = $1, titulo = $2, autor = $3, descripcion = $4, precio = $5, stock = $6, imagen = $7, tipo_etiqueta = $8
              WHERE id = $9 RETURNING *`,
-            [categoria, titulo, autor, descripcion, precio, stock, imagen, tipo_etiqueta, id]
+            [...valoresProducto(req.body), id]
         );
 
         if (actualizado.rows.length === 0) {
@@ -741,7 +892,7 @@ app.put('/api/catalogo/:id', verificarTokenyRol(['Administrador', 'Editor']), as
 
         res.json({ mensaje: 'Producto actualizado con éxito', producto: actualizado.rows[0] });
     } catch (err) {
-        console.error("Error al actualizar:", err);
+        console.error('Error al actualizar:', err);
         res.status(500).json({ error: 'Error al actualizar el producto' });
     }
 });
@@ -749,13 +900,40 @@ app.put('/api/catalogo/:id', verificarTokenyRol(['Administrador', 'Editor']), as
 // ELIMINAR PRODUCTO (CRUD - Admin)
 // H2 (auditoría) — Eliminar producto: solo Administrador.
 app.delete('/api/catalogo/:id', verificarTokenyRol(['Administrador']), async (req, res) => {
-    const { id } = req.params;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Identificador inválido.' });
     try {
-        await pool.query('DELETE FROM productos_catalogo WHERE id = $1', [id]);
+        const r = await pool.query('DELETE FROM productos_catalogo WHERE id = $1', [id]);
+        if (r.rowCount === 0) return res.status(404).json({ error: 'Producto no encontrado' });
         res.json({ mensaje: 'Producto eliminado correctamente' });
     } catch (err) {
+        console.error('Error al eliminar producto:', err);
         res.status(500).json({ error: 'Error al eliminar el producto' });
     }
+});
+
+// Rutas inexistentes de la API -> 404 en JSON (en vez de la página HTML de Express).
+app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'Recurso no encontrado.' });
+});
+
+// Manejador de errores global: nunca se envían trazas ni detalles internos al cliente.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+    if (err.type === 'entity.too.large') {
+        return res.status(413).json({ error: 'La petición es demasiado grande.' });
+    }
+    if (err.type === 'entity.parse.failed') {
+        return res.status(400).json({ error: 'El cuerpo de la petición no es JSON válido.' });
+    }
+    if (err.message === 'Origen no permitido por CORS') {
+        return res.status(403).json({ error: 'Origen no permitido.' });
+    }
+    if (err.code === '23514' || err.code === '22P02' || err.code === '22007' || err.code === '22008') {
+        return res.status(400).json({ error: 'Algún dato no tiene un formato válido.' });
+    }
+    console.error('Error no controlado:', err);
+    res.status(500).json({ error: 'Error interno del servidor.' });
 });
 
 

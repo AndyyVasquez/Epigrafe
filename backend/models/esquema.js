@@ -51,6 +51,38 @@ CREATE TABLE IF NOT EXISTS pagos (
     creado_en   TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_pagos_pedido ON pagos (pedido_id);
+
+-- Eventos culturales (club de lectura, talleres, presentaciones...).
+-- Se gestionan desde el panel de administración: /admin/eventos.
+CREATE TABLE IF NOT EXISTS eventos (
+    id              SERIAL PRIMARY KEY,
+    titulo          VARCHAR(150)  NOT NULL,
+    descripcion     TEXT          NOT NULL DEFAULT '',
+    tipo            VARCHAR(30)   NOT NULL DEFAULT 'otro'
+                    CHECK (tipo IN ('club_lectura', 'taller', 'presentacion', 'lectura', 'musica', 'cine', 'otro')),
+    fecha           DATE          NOT NULL,
+    hora_inicio     TIME          NOT NULL,
+    hora_fin        TIME,
+    lugar           VARCHAR(150)  NOT NULL DEFAULT 'Epígrafe Cafebrería',
+    libro           VARCHAR(150),                      -- obra que se comenta (club de lectura)
+    autor_libro     VARCHAR(150),
+    cupo            INTEGER       CHECK (cupo IS NULL OR cupo > 0),  -- NULL = sin límite
+    precio          NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (precio >= 0),
+    imagen          TEXT,
+    publicado       BOOLEAN       NOT NULL DEFAULT TRUE,
+    creado_en       TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+    actualizado_en  TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_eventos_fecha ON eventos (fecha);
+
+CREATE TABLE IF NOT EXISTS inscripciones_eventos (
+    id          SERIAL PRIMARY KEY,
+    evento_id   INTEGER      NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+    nombre      VARCHAR(100) NOT NULL,
+    correo      VARCHAR(150) NOT NULL,
+    creado_en   TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    UNIQUE (evento_id, correo)
+);
 `;
 
 async function inicializarEsquema() {

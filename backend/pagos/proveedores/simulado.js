@@ -34,7 +34,7 @@ async function cobrar({ monto, metodo }) {
     if (!(monto > 0)) {
         return { aprobado: false, referencia, mensaje: 'El monto a cobrar no es válido.' };
     }
-    return { aprobado: true, referencia, mensaje: 'Pago aprobado (simulado).' };
+    return { aprobado: true, referencia, mensaje: 'Pago aprobado.' };
 }
 
 module.exports = { nombre: 'simulado', cobrar };
