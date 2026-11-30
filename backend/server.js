@@ -14,6 +14,7 @@ const { inicializarEsquema, limpiarCaducados } = require('./models/esquema');
 const contactoRoutes = require('./routes/contactoRoutes');
 const { checkout } = require('./controllers/pagosController');
 const crearRutasEventos = require('./routes/eventosRoutes');
+const crearRutasMembresia = require('./routes/membresiaRoutes');
 
 const app = express();
 
@@ -334,6 +335,9 @@ app.post('/api/auth/logout', verificarTokenyRol([...ROLES_WEB, 'Reloj']), async 
 const rutasEventos = crearRutasEventos(verificarTokenyRol);
 app.use('/api/eventos', rutasEventos.eventos);
 app.use('/api/club-lectura', rutasEventos.club);
+
+// Programa de beneficios "Epígrafes" (ver routes/membresiaRoutes.js)
+app.use('/api/membresia', crearRutasMembresia(verificarTokenyRol));
 
 // Rutas Protegidas 
 app.get('/api/admin/dashboard', verificarTokenyRol(['Administrador']), (req, res) => {

@@ -75,6 +75,19 @@ CREATE TABLE IF NOT EXISTS eventos (
 );
 CREATE INDEX IF NOT EXISTS idx_eventos_fecha ON eventos (fecha);
 
+-- Programa de beneficios "Epígrafes" (gratuito). Una membresía por cuenta; el folio
+-- es el ID digital que se presenta en caja. La bebida de bienvenida se canjea una sola vez.
+CREATE TABLE IF NOT EXISTS membresias (
+    id                      SERIAL PRIMARY KEY,
+    usuario_id              INTEGER     NOT NULL UNIQUE REFERENCES usuarios(id) ON DELETE CASCADE,
+    folio                   VARCHAR(12) NOT NULL UNIQUE,
+    nivel                   VARCHAR(20) NOT NULL DEFAULT 'Lector',
+    acepto_terminos_en      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    creada_en               TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    bienvenida_canjeada_en  TIMESTAMPTZ,
+    bienvenida_canjeada_por INTEGER     REFERENCES usuarios(id) ON DELETE SET NULL
+);
+
 -- Mensajes del formulario "Escríbenos": se agrega el estado de lectura para el panel
 -- de administración (solo si la tabla ya existe; se creó antes que este esquema).
 DO $$
