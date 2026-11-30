@@ -1,38 +1,23 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { ActivatedRoute } from '@angular/router';
 import { ToastService } from '../../services/toast.service';
 import { API_BASE } from '../../auth.service';
-import { MiRelojComponent } from '../../components/mi-reloj/mi-reloj';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, MiRelojComponent],
+  imports: [CommonModule, FormsModule],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.css'
 })
-export class Profile implements OnInit {
+export class Profile {
   passwordActual = '';
   nuevoPassword = '';
   guardando = signal(false);
 
-  constructor(private http: HttpClient, private toast: ToastService, private route: ActivatedRoute) {}
-
-  // /profile#reloj (enlace "Vincular mi reloj" del menú) baja directo a esa sección.
-  // Se escucha el fragmento (no solo al cargar) para que funcione aunque ya estés en /profile.
-  private destroyRef = inject(DestroyRef);
-
-  ngOnInit() {
-    this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((f) => {
-      if (f === 'reloj') {
-        setTimeout(() => document.getElementById('reloj')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
-      }
-    });
-  }
+  constructor(private http: HttpClient, private toast: ToastService) {}
 
   cambiarPassword() {
     if (!localStorage.getItem('token')) {

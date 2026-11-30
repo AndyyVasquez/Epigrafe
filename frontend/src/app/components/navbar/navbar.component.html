@@ -122,7 +122,8 @@
                 <p class="text-xs text-gray-400">{{ user.rol }}</p>
               </div>
               <a routerLink="/profile" class="block px-5 py-3 hover:bg-crema-fondo hover:text-verde-epigrafe transition-colors">Mi Perfil y Contraseña</a>
-              <a routerLink="/profile" fragment="reloj" class="block px-5 py-3 hover:bg-crema-fondo hover:text-verde-epigrafe transition-colors">Vincular mi reloj</a>
+              <a routerLink="/mi-reloj" class="block px-5 py-3 hover:bg-crema-fondo hover:text-verde-epigrafe transition-colors">Vincular mi reloj</a>
+              <a routerLink="/beneficios" class="block px-5 py-3 hover:bg-crema-fondo hover:text-verde-epigrafe transition-colors">Mi ID Epígrafe</a>
               <a routerLink="/mi-pedido" class="block px-5 py-3 hover:bg-crema-fondo hover:text-verde-epigrafe transition-colors font-semibold text-amber-700">Seguimiento de mi Pedido</a>
 
               @if (user.rol === 'Administrador') {
@@ -212,7 +213,8 @@
         @if (authService.user$ | async; as user) {
           <p class="text-sm font-semibold mb-2">Hola, {{ user.nombre }}</p>
           <a routerLink="/profile" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Mi Perfil y Contraseña</a>
-          <a routerLink="/profile" fragment="reloj" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Vincular mi reloj</a>
+          <a routerLink="/mi-reloj" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Vincular mi reloj</a>
+          <a routerLink="/beneficios" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Mi ID Epígrafe</a>
           <a routerLink="/mi-pedido" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Seguimiento de mi Pedido</a>
           @if (user.rol === 'Administrador') {
             <a routerLink="/admin/dashboard" (click)="closeMenu()" class="block py-2 pl-2 hover:text-white">Panel de administración</a>

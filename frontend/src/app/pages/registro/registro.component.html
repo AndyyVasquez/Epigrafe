@@ -44,8 +44,8 @@
       <textarea [(ngModel)]="usuario.gusto_literario" name="gusto" class="w-full p-3 border rounded-lg"></textarea>
     </div>
 
-    <button type="submit" class="w-full mt-8 bg-verde-epigrafe text-white py-4 rounded-xl font-bold text-lg hover:opacity-90 transition-all">
-      Completar mi registro
+    <button type="submit" [disabled]="enviando()" class="w-full mt-8 bg-verde-epigrafe text-white py-4 rounded-xl font-bold text-lg hover:opacity-90 transition-all disabled:opacity-50">
+      {{ enviando() ? 'Creando tu cuenta...' : 'Completar mi registro' }}
     </button>
   </form>
 </div>

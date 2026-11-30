@@ -22,7 +22,7 @@ interface RelojVinculado {
   standalone: true,
   imports: [DatePipe],
   template: `
-    <section id="reloj" class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 scroll-mt-24">
+    <section class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
       <div class="flex items-start gap-3 mb-2">
         <span class="h-10 w-10 shrink-0 rounded-xl bg-crema-fondo text-verde-epigrafe flex items-center justify-center">
           <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -31,7 +31,7 @@ interface RelojVinculado {
           </svg>
         </span>
         <div>
-          <h2 class="text-2xl font-serif font-bold text-verde-epigrafe">Mi reloj Wear OS</h2>
+          <h1 class="text-3xl font-serif font-bold text-verde-epigrafe">Mi reloj Wear OS</h1>
           <p class="text-gray-600 text-sm">
             {{ esPersonal ? 'Recibe y actualiza los pedidos del mostrador desde tu muñeca.' : 'Sigue el estado de tus pedidos desde tu muñeca.' }}
           </p>

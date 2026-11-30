@@ -23,7 +23,7 @@
 
   <!-- Pestañas de sección -->
   <div class="inline-flex max-w-full overflow-x-auto bg-white border border-gray-200 rounded-xl p-1 mb-6 shadow-sm">
-    @for (p of [{ id: 'pedidos', t: 'Pedidos' }, { id: 'usuarios', t: 'Usuarios' }, { id: 'mensajes', t: 'Mensajes' }, { id: 'relojes', t: 'Relojes' }]; track p.id) {
+    @for (p of [{ id: 'pedidos', t: 'Pedidos' }, { id: 'usuarios', t: 'Usuarios' }, { id: 'mensajes', t: 'Mensajes' }, { id: 'membresias', t: 'Membresías' }, { id: 'relojes', t: 'Relojes' }]; track p.id) {
       <button (click)="pestana.set($any(p.id))"
         class="relative px-4 md:px-5 py-2 rounded-lg text-sm font-semibold transition-colors"
         [ngClass]="pestana() === p.id ? 'bg-verde-epigrafe text-crema-fondo shadow' : 'text-gray-500 hover:text-verde-epigrafe'">
@@ -258,6 +258,75 @@
             }
           </ul>
         }
+      </section>
+    }
+
+    @case ('membresias') {
+      <section class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+          <h2 class="font-serif font-bold text-xl text-texto-principal mb-1">Validar ID Epígrafe</h2>
+          <p class="text-gray-500 text-sm mb-5">Escribe el folio que muestra el cliente en su ID digital para aplicar el 10% en librería o entregar su bebida de bienvenida.</p>
+
+          <form (ngSubmit)="buscarFolio()" class="flex flex-col sm:flex-row gap-3 mb-6">
+            <input type="text" name="folio" autocomplete="off" placeholder="EPG-XXXXXX" maxlength="10" aria-label="Folio de membresía"
+              [value]="folioBuscado()" (input)="onFolio($event)"
+              class="flex-1 font-mono tracking-[0.2em] text-xl uppercase border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-verde-epigrafe focus:outline-none">
+            <button type="submit" [disabled]="buscandoFolio()"
+              class="sm:w-36 py-3 rounded-xl bg-verde-epigrafe text-crema-fondo text-sm font-bold disabled:opacity-50">
+              {{ buscandoFolio() ? 'Buscando...' : 'Validar' }}
+            </button>
+          </form>
+
+          @if (miembroEncontrado(); as m) {
+            <div class="rounded-2xl border p-5" [ngClass]="m.habilitado ? 'border-verde-epigrafe/30 bg-crema-fondo/60' : 'border-red-200 bg-red-50'">
+              <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+                <div>
+                  <p class="text-lg font-semibold text-texto-principal">{{ m.nombre }} {{ m.apellidos || '' }}</p>
+                  <p class="text-xs text-gray-500">{{ m.folio }} · Miembro {{ m.nivel }} desde {{ m.creada_en | date:'d MMM yyyy' }}</p>
+                </div>
+                <span class="text-xs font-bold px-3 py-1 rounded-full"
+                  [ngClass]="m.habilitado ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">
+                  {{ m.habilitado ? '✓ ID válido' : 'Cuenta deshabilitada' }}
+                </span>
+              </div>
+
+              @if (m.habilitado) {
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div class="bg-white rounded-xl border border-gray-100 p-4">
+                    <p class="text-xs uppercase tracking-wider text-gray-500 font-semibold mb-1">10% en librería</p>
+                    <p class="text-sm font-semibold text-verde-epigrafe">Aplicable en esta compra</p>
+                  </div>
+                  <div class="bg-white rounded-xl border border-gray-100 p-4">
+                    <p class="text-xs uppercase tracking-wider text-gray-500 font-semibold mb-1">Bebida de bienvenida</p>
+                    @if (m.bienvenida_canjeada_en) {
+                      <p class="text-sm text-gray-500">Canjeada el {{ m.bienvenida_canjeada_en | date:'d MMM yyyy, HH:mm' }}{{ m.canjeada_por_nombre ? ' por ' + m.canjeada_por_nombre : '' }}</p>
+                    } @else {
+                      <button (click)="canjearBienvenida()" [disabled]="canjeando()"
+                        class="mt-1 px-4 py-2 rounded-lg text-xs font-bold bg-verde-epigrafe text-crema-fondo disabled:opacity-50">
+                        {{ canjeando() ? 'Canjeando...' : 'Canjear ahora' }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <p class="text-sm text-red-700">Esta cuenta está deshabilitada: no apliques beneficios.</p>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 h-fit">
+          <h2 class="font-serif font-bold text-xl text-texto-principal mb-4">Programa Epígrafes</h2>
+          @if (resumenMembresias(); as r) {
+            <dl class="space-y-4">
+              <div class="flex justify-between items-baseline"><dt class="text-sm text-gray-500">Miembros</dt><dd class="text-2xl font-serif font-bold text-texto-principal">{{ r.total }}</dd></div>
+              <div class="flex justify-between items-baseline"><dt class="text-sm text-gray-500">Nuevos este mes</dt><dd class="text-2xl font-serif font-bold text-verde-epigrafe">{{ r.nuevos_mes }}</dd></div>
+              <div class="flex justify-between items-baseline"><dt class="text-sm text-gray-500">Bienvenidas canjeadas</dt><dd class="text-2xl font-serif font-bold text-texto-principal">{{ r.bienvenidas_canjeadas }}</dd></div>
+            </dl>
+          } @else {
+            <p class="text-sm text-gray-400">Sin datos por ahora.</p>
+          }
+        </div>
       </section>
     }
 

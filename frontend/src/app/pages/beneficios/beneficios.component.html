@@ -1,36 +1,129 @@
-<div class="max-w-6xl mx-auto px-8 py-16">
-  <div class="text-center mb-16">
-    <h1 class="text-5xl font-serif font-bold text-texto-principal mb-4">Beneficios Epígrafe</h1>
-    <p class="text-xl text-gray-600 max-w-2xl mx-auto">
-      Más que una cafebrería, somos una comunidad. Disfruta de privilegios exclusivos por ser parte de nuestra historia.
+<div class="max-w-6xl mx-auto px-6 md:px-8 py-16">
+  <div class="text-center mb-14">
+    <h1 class="text-4xl md:text-5xl font-serif font-bold text-texto-principal mb-4">Beneficios Epígrafe</h1>
+    <p class="text-lg md:text-xl text-gray-600 max-w-2xl mx-auto">
+      Más que una cafebrería, somos una comunidad. Únete gratis y disfruta de privilegios exclusivos por ser parte de nuestra historia.
     </p>
   </div>
 
+  <!-- ID digital (solo miembros) -->
+  @if (vista() === 'miembro' && membresia(); as m) {
+    <section class="max-w-md mx-auto mb-16">
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-verde-epigrafe to-gray-800 text-crema-fondo p-7 shadow-2xl">
+        <div class="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-white/10 blur-2xl"></div>
+        <div class="relative flex items-start justify-between mb-8">
+          <div>
+            <p class="text-[11px] uppercase tracking-[0.25em] opacity-70 font-semibold">ID digital</p>
+            <p class="font-serif text-2xl font-bold">Epígrafes</p>
+          </div>
+          <img src="img/Logopng.png" alt="Epígrafe" class="h-10 w-auto brightness-0 invert opacity-90">
+        </div>
+        <p class="relative text-xl font-semibold">{{ m.nombre }} {{ m.apellidos || '' }}</p>
+        <p class="relative text-xs opacity-70 mb-5">Miembro {{ m.nivel }} desde {{ m.creada_en | date:'MMMM yyyy' }}</p>
+        <div class="relative flex items-end justify-between gap-4">
+          <div>
+            <p class="text-[10px] uppercase tracking-widest opacity-60 mb-1">Folio</p>
+            <p class="font-mono text-2xl tracking-[0.15em] font-bold">{{ m.folio }}</p>
+          </div>
+          <button (click)="copiarFolio()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 transition-colors">
+            Copiar
+          </button>
+        </div>
+      </div>
+      <p class="text-center text-sm text-gray-500 mt-4">
+        Muestra esta pantalla o dicta tu folio en caja para usar tus beneficios.
+      </p>
+    </section>
+  }
+
+  <!-- Beneficios -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-    <div class="bg-gradient-to-br from-verde-epigrafe to-gray-800 p-8 rounded-3xl text-white shadow-2xl transform hover:-translate-y-2 transition-transform">
+    <div class="bg-gradient-to-br from-verde-epigrafe to-gray-800 p-8 rounded-3xl text-white shadow-2xl transform hover:-translate-y-2 transition-transform flex flex-col">
       <div class="text-4xl mb-4">☕</div>
-      <h3 class="text-2xl font-bold mb-4">Café de Bienvenida</h3>
-      <p class="opacity-90 leading-relaxed">Al completar tu registro, te invitamos la primera bebida de la casa. Queremos que tu primera experiencia con nosotros sea inolvidable.</p>
+      <h3 class="text-2xl font-serif font-bold mb-4">Café de Bienvenida</h3>
+      <p class="opacity-90 leading-relaxed flex-1">Al unirte, te invitamos la primera bebida de la casa. Queremos que tu primera experiencia con nosotros sea inolvidable.</p>
+      @if (vista() === 'miembro' && membresia(); as m) {
+        <p class="mt-5 text-sm font-semibold px-3 py-1.5 rounded-full self-start"
+          [ngClass]="m.bienvenida_canjeada_en ? 'bg-white/15' : 'bg-crema-fondo text-verde-epigrafe'">
+          {{ m.bienvenida_canjeada_en ? 'Canjeado el ' + (m.bienvenida_canjeada_en | date:'d MMM yyyy') : '✓ Disponible · pídelo en caja' }}
+        </p>
+      }
     </div>
 
-    <div class="bg-white p-8 rounded-3xl border border-gray-100 shadow-xl transform hover:-translate-y-2 transition-transform">
+    <div class="bg-white p-8 rounded-3xl border border-gray-100 shadow-xl transform hover:-translate-y-2 transition-transform flex flex-col">
       <div class="text-4xl mb-4">🏷️</div>
-      <h3 class="text-2xl font-bold mb-4 text-texto-principal">10% en Librería</h3>
-      <p class="text-gray-600 leading-relaxed">Obtén un descuento permanente en ediciones especiales y novedades de nuestra estantería al presentar tu ID digital en caja.</p>
+      <h3 class="text-2xl font-serif font-bold mb-4 text-texto-principal">10% en Librería</h3>
+      <p class="text-gray-600 leading-relaxed flex-1">Obtén un descuento permanente en ediciones especiales y novedades de nuestra estantería al presentar tu ID digital en caja.</p>
+      @if (vista() === 'miembro') {
+        <p class="mt-5 text-sm font-semibold px-3 py-1.5 rounded-full self-start bg-crema-fondo text-verde-epigrafe">✓ Activo</p>
+      }
     </div>
 
-    <div class="bg-white p-8 rounded-3xl border border-gray-100 shadow-xl transform hover:-translate-y-2 transition-transform">
+    <div class="bg-white p-8 rounded-3xl border border-gray-100 shadow-xl transform hover:-translate-y-2 transition-transform flex flex-col">
       <div class="text-4xl mb-4">⭐</div>
-      <h3 class="text-2xl font-bold mb-4 text-texto-principal">Acceso Exclusivo</h3>
-      <p class="text-gray-600 leading-relaxed">Reserva tu lugar en presentaciones de libros, firmas de autores y talleres antes que nadie. ¡No te quedes fuera de los eventos más esperados!</p>
+      <h3 class="text-2xl font-serif font-bold mb-4 text-texto-principal">Acceso Exclusivo</h3>
+      <p class="text-gray-600 leading-relaxed flex-1">Reserva tu lugar en presentaciones de libros, firmas de autores y talleres antes que nadie. ¡No te quedes fuera de los eventos más esperados!</p>
+      @if (vista() === 'miembro') {
+        <a routerLink="/eventos" class="mt-5 text-sm font-semibold px-3 py-1.5 rounded-full self-start bg-crema-fondo text-verde-epigrafe hover:bg-amber-50">Ver próximos eventos →</a>
+      }
     </div>
   </div>
 
-  <div class="mt-16 text-center bg-gray-50 py-12 rounded-3xl border border-gray-200">
-    <h2 class="text-3xl font-serif font-bold mb-4">¿Listo para comenzar?</h2>
-    <p class="mb-8 text-gray-600">Únete a nuestra comunidad y empieza a disfrutar hoy mismo.</p>
-    <button routerLink="/registro" class="bg-verde-epigrafe text-white px-10 py-4 rounded-full font-bold text-lg hover:shadow-lg transition-all">
-      Registrarme ahora
-    </button>
-  </div>
+  <!-- Llamado a la acción según el estado -->
+  @switch (vista()) {
+    @case ('cargando') {
+      <div class="mt-16 h-48 rounded-3xl bg-white border border-gray-100 animate-pulse"></div>
+    }
+
+    @case ('sin-sesion') {
+      <div class="mt-16 text-center bg-white py-12 px-6 rounded-3xl border border-gray-100 shadow-sm">
+        <h2 class="text-3xl font-serif font-bold mb-3">¿Listo para comenzar?</h2>
+        <p class="mb-8 text-gray-600">Unirte es gratis. Solo necesitas una cuenta de Epígrafe.</p>
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <a routerLink="/registro" [queryParams]="{ returnUrl: '/beneficios' }"
+            class="bg-verde-epigrafe text-crema-fondo px-10 py-4 rounded-full font-bold text-lg hover:shadow-lg transition-all">
+            Crear cuenta y unirme
+          </a>
+          <a routerLink="/login" [queryParams]="{ returnUrl: '/beneficios' }"
+            class="px-10 py-4 rounded-full font-bold text-lg border-2 border-verde-epigrafe text-verde-epigrafe hover:bg-crema-fondo transition-all">
+            Ya tengo cuenta
+          </a>
+        </div>
+      </div>
+    }
+
+    @case ('unirse') {
+      <div class="mt-16 max-w-2xl mx-auto bg-white py-10 px-6 md:px-10 rounded-3xl border border-gray-100 shadow-sm">
+        <h2 class="text-3xl font-serif font-bold mb-2 text-center">{{ nombreUsuario ? nombreUsuario + ', únete' : 'Únete' }} a Epígrafes</h2>
+        <p class="mb-6 text-gray-600 text-center">Es gratis y tu ID digital queda listo al instante.</p>
+
+        <div class="bg-crema-fondo rounded-2xl p-5 text-sm text-gray-700 space-y-2 mb-6">
+          <p class="font-semibold text-texto-principal">Términos del programa</p>
+          <ul class="list-disc list-inside space-y-1 text-gray-600">
+            <li>La membresía es personal, gratuita y está ligada a tu cuenta.</li>
+            <li>La bebida de bienvenida se canjea una sola vez, en sucursal.</li>
+            <li>El 10% aplica en libros y ediciones especiales al presentar tu ID; no es acumulable con otras promociones.</li>
+            <li>Epígrafe puede actualizar los beneficios avisando con anticipación.</li>
+          </ul>
+        </div>
+
+        <label class="flex items-start gap-3 text-sm text-gray-700 cursor-pointer mb-6">
+          <input type="checkbox" [(ngModel)]="aceptaTerminos" class="mt-0.5 h-4 w-4 accent-verde-epigrafe">
+          <span>Acepto los términos del programa y los <a routerLink="/terminos/terminos" class="text-verde-epigrafe underline font-semibold">términos y condiciones</a> de Epígrafe.</span>
+        </label>
+
+        <button (click)="unirse()" [disabled]="uniendo() || !aceptaTerminos"
+          class="w-full bg-verde-epigrafe text-crema-fondo py-4 rounded-full font-bold text-lg hover:shadow-lg transition-all disabled:opacity-50">
+          {{ uniendo() ? 'Creando tu ID...' : 'Unirme gratis' }}
+        </button>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="mt-16 text-center bg-white py-12 rounded-3xl border border-gray-100">
+        <p class="text-gray-500 mb-4">No pudimos consultar tu membresía en este momento.</p>
+        <button (click)="cargar()" class="bg-verde-epigrafe text-crema-fondo px-6 py-2.5 rounded-xl font-bold text-sm">Reintentar</button>
+      </div>
+    }
+  }
 </div>

@@ -34,6 +34,8 @@ export const routes: Routes = [
   { path: 'contacto/mensaje', loadComponent: () => import('./pages/contactomsj/contactomsj.component').then((m) => m.Contactomsj) },
   { path: 'terminos/terminos', loadComponent: () => import('./pages/terminos/terminos.component').then((m) => m.Terminos) },
   { path: 'profile', loadComponent: () => import('./pages/profile/profile.component').then((m) => m.Profile), canActivate: [authGuard] },
+  // Vincular / administrar el reloj Wear OS de la cuenta (cualquier rol)
+  { path: 'mi-reloj', loadComponent: () => import('./pages/mi-reloj/mi-reloj-page').then((m) => m.MiRelojPage), canActivate: [authGuard] },
   { path: 'login', component: IniciarSesion },
   { path: 'registro', loadComponent: () => import('./pages/registro/registro.component').then((m) => m.Registro) },
   {

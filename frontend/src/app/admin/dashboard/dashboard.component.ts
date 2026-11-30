@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ToastService } from '../../services/toast.service';
 import { API_BASE } from '../../auth.service';
+import { MembresiaService, MembresiaVerificada } from '../../services/membresia.service';
 import { AdminNavbarComponent } from '../admin-navbar/admin-navbar';
 
 interface UsuarioAdmin {
@@ -51,7 +52,7 @@ interface MensajeContacto {
   creado_en: string;
 }
 
-type Pestana = 'pedidos' | 'usuarios' | 'mensajes' | 'relojes';
+type Pestana = 'pedidos' | 'usuarios' | 'mensajes' | 'membresias' | 'relojes';
 
 export const ESTADOS_PEDIDO = ['Preparando en mostrador', '¡Pedido listo para recoger!', 'Entregado', 'Cancelado'];
 
@@ -85,6 +86,13 @@ export class Dashboard implements OnInit, OnDestroy {
   cargandoMensajes = signal(true);
   filtroMensajes = signal<'no_leidos' | 'todos'>('no_leidos');
   mensajeAbierto = signal<number | null>(null);
+  // Programa de beneficios: validación de ID en caja
+  folioBuscado = signal('');
+  miembroEncontrado = signal<MembresiaVerificada | null>(null);
+  buscandoFolio = signal(false);
+  canjeando = signal(false);
+  resumenMembresias = signal<{ total: number; nuevos_mes: number; bienvenidas_canjeadas: number } | null>(null);
+
   noLeidos = computed(() => this.mensajes().filter((m) => !m.leido).length);
   mensajesVisibles = computed(() =>
     this.filtroMensajes() === 'no_leidos' ? this.mensajes().filter((m) => !m.leido) : this.mensajes()
@@ -114,13 +122,14 @@ export class Dashboard implements OnInit, OnDestroy {
     );
   });
 
-  constructor(private http: HttpClient, private toast: ToastService) {}
+  constructor(private http: HttpClient, private toast: ToastService, private membresias: MembresiaService) {}
 
   ngOnInit() {
     this.cargarUsuarios();
     this.cargarPedidos();
     this.cargarRelojes();
     this.cargarMensajes();
+    this.cargarResumenMembresias();
 
     // Actualiza los pedidos cada 10 s (y se detiene al salir del panel).
     this.intervalo = setInterval(() => this.cargarPedidos(), 10000);
@@ -281,6 +290,67 @@ export class Dashboard implements OnInit, OnDestroy {
     } catch (err: any) {
       this.toast.error(err?.error?.error || 'No se pudo desvincular el reloj.');
     }
+  }
+
+  // ── Membresías Epígrafes ──
+  cargarResumenMembresias() {
+    this.membresias.resumen().subscribe({
+      next: (r) => this.resumenMembresias.set(r),
+      error: () => this.resumenMembresias.set(null),
+    });
+  }
+
+  onFolio(event: Event) {
+    // Acepta "epg abc123", "EPGABC123" o "abc123" y lo normaliza a EPG-ABC123.
+    let v = (event.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (v.startsWith('EPG')) v = v.slice(3);
+    v = v.slice(0, 6);
+    const folio = v ? `EPG-${v}` : '';
+    (event.target as HTMLInputElement).value = folio;
+    this.folioBuscado.set(folio);
+  }
+
+  buscarFolio() {
+    const folio = this.folioBuscado();
+    if (!/^EPG-[A-Z0-9]{6}$/.test(folio)) {
+      this.toast.error('Escribe el folio completo: EPG- y 6 caracteres.');
+      return;
+    }
+    this.buscandoFolio.set(true);
+    this.miembroEncontrado.set(null);
+    this.membresias.verificar(folio).subscribe({
+      next: (m) => {
+        this.miembroEncontrado.set(m);
+        this.buscandoFolio.set(false);
+      },
+      error: (err) => {
+        this.buscandoFolio.set(false);
+        this.toast.error(err?.error?.error || 'No se pudo validar el folio.');
+      },
+    });
+  }
+
+  async canjearBienvenida() {
+    const m = this.miembroEncontrado();
+    if (!m || m.bienvenida_canjeada_en) return;
+    const ok = await this.toast.confirmar(`¿Entregar la bebida de bienvenida a ${m.nombre}? Solo se puede canjear una vez.`, {
+      textoConfirmar: 'Canjear',
+      peligro: false,
+    });
+    if (!ok) return;
+    this.canjeando.set(true);
+    this.membresias.canjearBienvenida(m.folio).subscribe({
+      next: (r) => {
+        this.miembroEncontrado.set({ ...m, bienvenida_canjeada_en: r.bienvenida_canjeada_en, canjeada_por_nombre: 'ti' });
+        this.canjeando.set(false);
+        this.toast.exito(`Bebida de bienvenida canjeada para ${m.nombre}. ☕`);
+        this.cargarResumenMembresias();
+      },
+      error: (err) => {
+        this.canjeando.set(false);
+        this.toast.error(err?.error?.error || 'No se pudo canjear la bebida.');
+      },
+    });
   }
 
   // ── Mensajes de contacto ──

@@ -22,7 +22,10 @@ export class IniciarSesion {
     private route: ActivatedRoute,
     private authService: AuthService,
     private toast: ToastService
-  ) {}
+  ) {
+    // Al venir del registro, el correo llega ya escrito (?correo=...).
+    this.correo = this.route.snapshot.queryParamMap.get('correo') || '';
+  }
 
   /**
    * Página a la que volver después del login (p. ej. /vincular-reloj?codigo=... al escanear
