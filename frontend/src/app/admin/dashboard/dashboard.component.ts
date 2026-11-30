@@ -41,7 +41,17 @@ interface RelojVinculado {
   correo: string;
 }
 
-type Pestana = 'pedidos' | 'usuarios' | 'relojes';
+interface MensajeContacto {
+  id: number;
+  nombre: string;
+  correo: string;
+  asunto: string;
+  mensaje: string;
+  leido: boolean;
+  creado_en: string;
+}
+
+type Pestana = 'pedidos' | 'usuarios' | 'mensajes' | 'relojes';
 
 export const ESTADOS_PEDIDO = ['Preparando en mostrador', '¡Pedido listo para recoger!', 'Entregado', 'Cancelado'];
 
@@ -69,6 +79,16 @@ export class Dashboard implements OnInit, OnDestroy {
 
   // V2 — Relojes Wear OS vinculados a una cuenta del personal
   relojes = signal<RelojVinculado[]>([]);
+
+  // Mensajes del formulario "Escríbenos"
+  mensajes = signal<MensajeContacto[]>([]);
+  cargandoMensajes = signal(true);
+  filtroMensajes = signal<'no_leidos' | 'todos'>('no_leidos');
+  mensajeAbierto = signal<number | null>(null);
+  noLeidos = computed(() => this.mensajes().filter((m) => !m.leido).length);
+  mensajesVisibles = computed(() =>
+    this.filtroMensajes() === 'no_leidos' ? this.mensajes().filter((m) => !m.leido) : this.mensajes()
+  );
   codigoReloj = signal('');
   vinculandoReloj = signal(false);
 
@@ -100,6 +120,7 @@ export class Dashboard implements OnInit, OnDestroy {
     this.cargarUsuarios();
     this.cargarPedidos();
     this.cargarRelojes();
+    this.cargarMensajes();
 
     // Actualiza los pedidos cada 10 s (y se detiene al salir del panel).
     this.intervalo = setInterval(() => this.cargarPedidos(), 10000);
@@ -260,6 +281,57 @@ export class Dashboard implements OnInit, OnDestroy {
     } catch (err: any) {
       this.toast.error(err?.error?.error || 'No se pudo desvincular el reloj.');
     }
+  }
+
+  // ── Mensajes de contacto ──
+  async cargarMensajes() {
+    try {
+      this.mensajes.set(await firstValueFrom(this.http.get<MensajeContacto[]>(`${API_BASE}/admin/mensajes`)));
+    } catch (err: any) {
+      this.toast.error(err?.error?.error || 'No se pudieron cargar los mensajes.');
+    } finally {
+      this.cargandoMensajes.set(false);
+    }
+  }
+
+  /** Abre/cierra un mensaje; al abrirlo por primera vez se marca como leído. */
+  alternarMensaje(m: MensajeContacto) {
+    const abrir = this.mensajeAbierto() !== m.id;
+    this.mensajeAbierto.set(abrir ? m.id : null);
+    if (abrir && !m.leido) this.marcarLeido(m, true, false);
+  }
+
+  async marcarLeido(m: MensajeContacto, leido: boolean, avisar = true) {
+    // Se actualiza al instante y se revierte si el servidor falla.
+    this.mensajes.update((l) => l.map((x) => (x.id === m.id ? { ...x, leido } : x)));
+    try {
+      await firstValueFrom(this.http.patch(`${API_BASE}/admin/mensajes/${m.id}`, { leido }));
+      if (avisar) this.toast.info(leido ? 'Marcado como leído.' : 'Marcado como no leído.');
+    } catch (err: any) {
+      this.mensajes.update((l) => l.map((x) => (x.id === m.id ? { ...x, leido: !leido } : x)));
+      this.toast.error(err?.error?.error || 'No se pudo actualizar el mensaje.');
+    }
+  }
+
+  async eliminarMensaje(m: MensajeContacto) {
+    const ok = await this.toast.confirmar(`¿Eliminar el mensaje de ${m.nombre}? Esta acción no se puede deshacer.`, {
+      textoConfirmar: 'Eliminar',
+    });
+    if (!ok) return;
+    try {
+      await firstValueFrom(this.http.delete(`${API_BASE}/admin/mensajes/${m.id}`));
+      this.mensajes.update((l) => l.filter((x) => x.id !== m.id));
+      this.toast.info('Mensaje eliminado.');
+    } catch (err: any) {
+      this.toast.error(err?.error?.error || 'No se pudo eliminar el mensaje.');
+    }
+  }
+
+  /** Enlace para responder desde el cliente de correo, con el asunto ya escrito. */
+  enlaceRespuesta(m: MensajeContacto): string {
+    const asunto = encodeURIComponent(`Re: ${m.asunto}`);
+    const cuerpo = encodeURIComponent(`Hola ${m.nombre},\n\nGracias por escribirnos a Epígrafe.\n\n\n---\nTu mensaje:\n${m.mensaje}`);
+    return `mailto:${encodeURIComponent(m.correo)}?subject=${asunto}&body=${cuerpo}`;
   }
 
   formatearFecha(fecha: string | null): string {

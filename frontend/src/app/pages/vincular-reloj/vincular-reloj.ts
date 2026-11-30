@@ -165,7 +165,7 @@ export class VincularRelojComponent implements OnInit {
 
   async cargarRelojes() {
     try {
-      this.relojes.set(await firstValueFrom(this.http.get<RelojVinculado[]>(`${API_BASE}/reloj/dispositivos`)));
+      this.relojes.set(await firstValueFrom(this.http.get<RelojVinculado[]>(`${API_BASE}/reloj/dispositivos`, { params: { mios: '1' } })));
     } catch {
       /* sin conexión: la lista queda vacía, no bloquea la vinculación */
     }

@@ -33,7 +33,7 @@ export const routes: Routes = [
   { path: 'contacto/facturacion', loadComponent: () => import('./pages/facturacion/facturacion.component').then((m) => m.Facturacion) },
   { path: 'contacto/mensaje', loadComponent: () => import('./pages/contactomsj/contactomsj.component').then((m) => m.Contactomsj) },
   { path: 'terminos/terminos', loadComponent: () => import('./pages/terminos/terminos.component').then((m) => m.Terminos) },
-  { path: 'profile', loadComponent: () => import('./pages/profile/profile.component').then((m) => m.Profile) },
+  { path: 'profile', loadComponent: () => import('./pages/profile/profile.component').then((m) => m.Profile), canActivate: [authGuard] },
   { path: 'login', component: IniciarSesion },
   { path: 'registro', loadComponent: () => import('./pages/registro/registro.component').then((m) => m.Registro) },
   {

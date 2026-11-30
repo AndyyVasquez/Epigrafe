@@ -22,12 +22,16 @@
   </div>
 
   <!-- Pestañas de sección -->
-  <div class="inline-flex bg-white border border-gray-200 rounded-xl p-1 mb-6 shadow-sm">
-    @for (p of [{ id: 'pedidos', t: 'Pedidos' }, { id: 'usuarios', t: 'Usuarios' }, { id: 'relojes', t: 'Relojes' }]; track p.id) {
+  <div class="inline-flex max-w-full overflow-x-auto bg-white border border-gray-200 rounded-xl p-1 mb-6 shadow-sm">
+    @for (p of [{ id: 'pedidos', t: 'Pedidos' }, { id: 'usuarios', t: 'Usuarios' }, { id: 'mensajes', t: 'Mensajes' }, { id: 'relojes', t: 'Relojes' }]; track p.id) {
       <button (click)="pestana.set($any(p.id))"
-        class="px-4 md:px-5 py-2 rounded-lg text-sm font-semibold transition-colors"
+        class="relative px-4 md:px-5 py-2 rounded-lg text-sm font-semibold transition-colors"
         [ngClass]="pestana() === p.id ? 'bg-verde-epigrafe text-crema-fondo shadow' : 'text-gray-500 hover:text-verde-epigrafe'">
         {{ p.t }}
+        @if (p.id === 'mensajes' && noLeidos() > 0) {
+          <span class="ml-1.5 inline-flex min-w-[1.25rem] h-5 px-1 items-center justify-center rounded-full text-[11px] font-bold"
+            [ngClass]="pestana() === p.id ? 'bg-crema-fondo text-verde-epigrafe' : 'bg-verde-epigrafe text-crema-fondo'">{{ noLeidos() }}</span>
+        }
       </button>
     }
   </div>
@@ -193,6 +197,66 @@
             Deshabilitar una cuenta no borra su información: el usuario deja de poder iniciar sesión,
             pero su registro permanece y puede reactivarse en cualquier momento.
           </p>
+        }
+      </section>
+    }
+
+    @case ('mensajes') {
+      <section class="bg-white rounded-2xl border border-gray-100 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-gray-100">
+          <div>
+            <h2 class="font-serif font-bold text-xl text-texto-principal">Mensajes de contacto</h2>
+            <p class="text-xs text-gray-500">Lo que escriben en "Escríbenos" · {{ noLeidos() }} sin leer</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-semibold">
+            <button (click)="filtroMensajes.set('no_leidos')" class="px-3 py-1.5 rounded-full border transition-colors"
+              [ngClass]="filtroMensajes() === 'no_leidos' ? 'bg-crema-fondo border-verde-epigrafe text-verde-epigrafe' : 'border-gray-200 text-gray-500'">Sin leer</button>
+            <button (click)="filtroMensajes.set('todos')" class="px-3 py-1.5 rounded-full border transition-colors"
+              [ngClass]="filtroMensajes() === 'todos' ? 'bg-crema-fondo border-verde-epigrafe text-verde-epigrafe' : 'border-gray-200 text-gray-500'">Todos</button>
+            <button (click)="cargarMensajes()" class="px-3 py-1.5 rounded-full border border-gray-200 text-gray-500 hover:text-verde-epigrafe" aria-label="Actualizar mensajes">↻</button>
+          </div>
+        </div>
+
+        @if (cargandoMensajes()) {
+          <p class="text-gray-400 text-sm p-6">Cargando mensajes...</p>
+        } @else {
+          <ul class="divide-y divide-gray-100">
+            @for (m of mensajesVisibles(); track m.id) {
+              <li [ngClass]="m.leido ? '' : 'bg-crema-fondo/50'">
+                <button (click)="alternarMensaje(m)" class="w-full text-left px-5 py-4 flex items-start gap-3 hover:bg-crema-fondo/60 transition-colors">
+                  <span class="mt-1.5 h-2 w-2 rounded-full shrink-0" [ngClass]="m.leido ? 'bg-transparent' : 'bg-verde-epigrafe'"></span>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <p class="text-sm text-texto-principal truncate" [class.font-bold]="!m.leido" [class.font-medium]="m.leido">{{ m.nombre }}</p>
+                      <span class="text-xs text-gray-400 whitespace-nowrap">{{ formatearFecha(m.creado_en) }}</span>
+                    </div>
+                    <p class="text-sm truncate" [ngClass]="m.leido ? 'text-gray-600' : 'text-texto-principal font-semibold'">{{ m.asunto }}</p>
+                    @if (mensajeAbierto() !== m.id) {
+                      <p class="text-xs text-gray-400 truncate">{{ m.mensaje }}</p>
+                    }
+                  </div>
+                </button>
+
+                @if (mensajeAbierto() === m.id) {
+                  <div class="px-5 pb-5 pl-10">
+                    <p class="text-xs text-gray-500 mb-2">{{ m.correo }}</p>
+                    <p class="text-sm text-texto-principal whitespace-pre-line leading-relaxed bg-white border border-gray-100 rounded-xl p-4">{{ m.mensaje }}</p>
+                    <div class="flex flex-wrap gap-2 mt-3">
+                      <a [href]="enlaceRespuesta(m)" class="px-4 py-2 rounded-lg text-xs font-bold bg-verde-epigrafe text-crema-fondo hover:bg-opacity-90">Responder por correo</a>
+                      <button (click)="marcarLeido(m, !m.leido)" class="px-4 py-2 rounded-lg text-xs font-bold border border-gray-200 text-gray-600 hover:bg-gray-50">
+                        {{ m.leido ? 'Marcar como no leído' : 'Marcar como leído' }}
+                      </button>
+                      <button (click)="eliminarMensaje(m)" class="px-4 py-2 rounded-lg text-xs font-bold bg-red-50 text-red-600 hover:bg-red-100">Eliminar</button>
+                    </div>
+                  </div>
+                }
+              </li>
+            } @empty {
+              <li class="text-center text-gray-400 py-12 text-sm">
+                {{ filtroMensajes() === 'no_leidos' ? 'No hay mensajes sin leer. ✉️' : 'Aún no llegan mensajes.' }}
+              </li>
+            }
+          </ul>
         }
       </section>
     }
